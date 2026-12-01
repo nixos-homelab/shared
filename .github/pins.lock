@@ -1,5 +1,5 @@
 {
   "cert-manager-chart@v1.21.3": "sha256-kjGAYWkePhiNrUUdpesTcGa9jlpFk1/gZs8sztLElRw=",
   "gateway-api-experimental-install@v1.7.0": "sha256-5tLTQHcX9UtXmyKtTRZLaGOJWzUk8hJQsNoMH/mgXVM=",
-  "kubernetes-json-schema-v1.35.0-standalone-strict@0c4dd99d9873f7b4c2da24c008476f5841adbe2d": "sha256-KvjWhMvIRofgRMQZvj/ZFV/0Rdtp72zkYf+ZqRX+i4Q="
+  "kubernetes-json-schema-v1.36.0-standalone-strict@e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1": "sha256-j7T2md4KI8IeA99jfFAHSdPWCofmk83te2iLZ8zZXRc="
 }
