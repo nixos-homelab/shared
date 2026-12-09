@@ -33,6 +33,11 @@ in
       type = types.nullOr types.port;
       default = null;
     };
+    serviceAccount = mkOption {
+      description = "A ServiceAccount named after the workload, whose token the pod mounts, and egress to `apiserver`: for pods that call the Kubernetes API. Bind roles to it elsewhere.";
+      type = types.bool;
+      default = false;
+    };
     httpRouteRules = mkOption {
       description = "HTTPRoute rules ahead of the catch-all rule to `ingressPort`.";
       type = types.listOf types.attrs;
@@ -63,6 +68,7 @@ in
     submodule.name = "workload";
     submodule.passthru.kubernetes.objects = config.kubernetes.objects;
     submodule.args.allowIngress = lib.optional (args.ingressPort != null) "gateway";
+    submodule.args.allowEgress = lib.optional args.serviceAccount "apiserver";
     kubernetes = {
       resources = {
         # Cluster-scoped: no namespace, which kubenix gives every object by default
@@ -78,6 +84,10 @@ in
                 spec.containers.${name}.volumeMounts.${args.dataPath}.name = "data";
                 spec.volumes.data.persistentVolumeClaim.claimName = name;
               })
+              (lib.mkIf args.serviceAccount {
+                spec.serviceAccountName = name;
+                spec.automountServiceAccountToken = true;
+              })
             ];
           };
         };
@@ -90,6 +100,9 @@ in
               volumeMode = "Filesystem";
             };
           };
+        };
+        serviceAccounts = lib.mkIf args.serviceAccount {
+          ${name}.metadata = { inherit labels; };
         };
         services = lib.mkIf (args.ports != { }) {
           ${name} = {

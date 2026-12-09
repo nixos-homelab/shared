@@ -87,6 +87,9 @@ homelab.kubernetes.submodules.instances.grafana = {
   (the bare domain when `gateway.subdomain = null`) routing to this
   Service port, with a redirect from HTTP; allows ingress from `gateway`.
   `httpRouteRules` go ahead of the catch-all rule.
+- `serviceAccount`: a ServiceAccount named after the workload, its token
+  mounted in the pod, and egress to `apiserver`, for pods that call the
+  Kubernetes API. Roles are bound to it outside the workload.
 - `policyPorts`: the names of the `ports` other pods may reach, all of
   them by default; see below.
 - `apiServerPorts`, `worldPorts`: the names of the `ports` the API server
