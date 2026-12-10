@@ -244,12 +244,16 @@ in
     services.k3s.enable = true;
     # At start, k3s prunes the cache of imported image files once its queue of them is empty, which is also the case
     # while it still processes the last one, and the prune drops every file it hasn't processed yet. That file is
-    # imported again at the next start. The patch makes the prune wait for the file in flight (k3s-io/k3s#15027). The
-    # agent is built in the bundle of the k3s package, so it costs a build of k3s rather than a substitute
+    # imported again at the next start. The patch makes the prune wait for the file in flight (k3s-io/k3s#15027), which
+    # k3s v1.36.7 includes. The agent is built in the bundle of the k3s package, so patching costs a build of k3s
+    # instead of a substitute: the override drops out once nixpkgs ships a release that has the fix
     services.k3s.package = lib.mkDefault (
-      pkgs.k3s.override {
-        overrideBundleAttrs = old: { patches = old.patches or [ ] ++ [ ./image-cache-prune.patch ]; };
-      }
+      if lib.versionOlder pkgs.k3s.version "1.36.7" then
+        pkgs.k3s.override {
+          overrideBundleAttrs = old: { patches = old.patches or [ ] ++ [ ./image-cache-prune.patch ]; };
+        }
+      else
+        pkgs.k3s
     );
     # The neutral path `lib.setup-secrets.mkScript` reads
     environment.etc."kubernetes/kubeconfig".source = kubeconfig;
