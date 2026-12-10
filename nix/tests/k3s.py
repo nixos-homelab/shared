@@ -31,8 +31,8 @@ with subtest("k3s: a deploy removes the manifests it no longer has, with their A
     configmap = f"{kubectl} -n default get configmap takeover"
     node.wait_until_succeeds(configmap, timeout=120)
     # Applied after k3s' rolebindings.yaml, it took the binding over. Until a pass over the manifests goes through
-    # without an error (cert-manager.yaml fails while the webhook of cert-manager is down), k3s applies all of them
-    # again 15 s after each pass, by name, so the manifest sorts after rolebindings.yaml to stay last
+    # without an error, k3s applies all of them again 15 s after each pass, by name, so the manifest sorts after
+    # rolebindings.yaml to stay last
     binding = f"{kubectl} get clusterrolebinding kube-apiserver-kubelet-admin"
     owner = f"{binding} -o jsonpath='{{.metadata.annotations.objectset\\.rio\\.cattle\\.io/owner-name}}'"
     node.wait_until_succeeds(f"test \"$({owner})\" = takeover", timeout=60)

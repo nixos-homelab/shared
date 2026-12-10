@@ -114,7 +114,14 @@
             # The parsers of this flake's workloads on their examples, through the pinned Alloy and Loki
             checks.logs = inputs.homelab-monitoring.lib.logs.check {
               inherit pkgs;
-              modules = [ { homelab.k8sss.enable = true; } ];
+              modules = [
+                {
+                  homelab = {
+                    cert-manager.enable = true;
+                    k8sss.enable = true;
+                  };
+                }
+              ];
             };
             # The LogQL queries of this flake's dashboard panels, through the pinned Loki: k3s' journal on Cluster
             checks.logql = inputs.homelab-monitoring.lib.logs.queries {
@@ -130,6 +137,7 @@
                       {
                         homelab = {
                           alloy.enable = true;
+                          cert-manager.enable = true;
                           grafana.enable = true;
                           loki.enable = true;
                         };
@@ -160,6 +168,7 @@
                       {
                         homelab = {
                           alloy.enable = true;
+                          cert-manager.enable = true;
                           grafana.enable = true;
                         };
                       }
@@ -171,6 +180,7 @@
               modules = [
                 {
                   homelab = {
+                    cert-manager.enable = true;
                     homepage = {
                       enable = true;
                       allowEgress = [ ];

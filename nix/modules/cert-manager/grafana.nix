@@ -76,7 +76,7 @@ in
     {
       homelab.grafana.home.areas.platform = {
         color = "#c4a483";
-        namespaces = [ "cert-manager" ];
+        namespaces = lib.mkIf config.homelab.cert-manager.enable [ "cert-manager" ];
       };
     }
     (lib.mkIf config.homelab.cert-manager.grafana.enable {

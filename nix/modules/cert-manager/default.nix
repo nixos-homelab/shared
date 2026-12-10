@@ -99,6 +99,7 @@ in
     ./metrics.nix
   ];
   options.homelab.cert-manager = {
+    enable = lib.mkEnableOption "cert-manager, its ClusterIssuers and the libdns webhook of their DNS-01 solver";
     debug = lib.mkEnableOption "debug mode";
     acme-staging-issuer.webhook-config = lib.mkOption {
       description = "LibDNS webhook configuration for the ACME staging issuer";
@@ -109,150 +110,155 @@ in
       type = libdnsWebhookConfig;
     };
   };
-  config = {
-    homelab.cluster.imageLocks.${toString ./images.lock} = certManager.refs;
-    homelab.cluster.sourceLocks.${toString ../../../.github/pins.lock}.${chart.key} = chart.unlocked;
-    homelab.cluster.images = [ webhookImage ] ++ certManager.images;
-    homelab.kubernetes.kubernetes.customTypes = lib.concatMap self.lib.crd2types.customTypes (
-      lib.filter (d: d.kind or null == "CustomResourceDefinition") (
-        kubelib.fromYAML (builtins.readFile rendered)
-      )
-    );
-    homelab.kubernetes.submodules.instances.cert-manager = {
-      submodule = "manifest";
-      config = {
-        # The chart and the webhook in the manifest with the namespace, which kubenix puts first with the CRDs: k3s
-        # applies manifests in the order of their names, the kinds of a manifest in their order in it, and after a
-        # failure everything again 15 s later. `cert-manager-helm` came before this one, which kept the controller and
-        # its webhook waiting for that second pass
-        kubernetes.objects =
-          kubelib.fromYAML (builtins.readFile certManager.manifest)
-          ++ kubelib.fromYAML (builtins.readFile ./cert-manager-webhook-libdns.yaml);
-        kubernetes.resources =
-          let
-            acmeIssuer = server: privateKey: webhook-config: {
-              metadata.namespace = null;
-              spec.acme = {
-                inherit server;
-                privateKeySecretRef.name = privateKey;
-                solvers = [
-                  {
-                    dns01.webhook = {
-                      groupName = "cluster.local";
-                      solverName = "libdns";
-                      config = {
-                        inherit (webhook-config) provider;
-                        secretRef = {
-                          namespace = "cert-manager";
-                          name = webhook-config.secretName;
+  config = lib.mkMerge [
+    {
+      # Without cert-manager too, so the modules that make Certificates evaluate wherever they're imported
+      homelab.kubernetes.kubernetes.customTypes = lib.concatMap self.lib.crd2types.customTypes (
+        lib.filter (d: d.kind or null == "CustomResourceDefinition") (
+          kubelib.fromYAML (builtins.readFile rendered)
+        )
+      );
+    }
+    (lib.mkIf cfg.enable {
+      homelab.cluster.imageLocks.${toString ./images.lock} = certManager.refs;
+      homelab.cluster.sourceLocks.${toString ../../../.github/pins.lock}.${chart.key} = chart.unlocked;
+      homelab.cluster.images = [ webhookImage ] ++ certManager.images;
+      homelab.kubernetes.submodules.instances.cert-manager = {
+        submodule = "manifest";
+        config = {
+          # The chart and the webhook in the manifest with the namespace, which kubenix puts first with the CRDs: k3s
+          # applies manifests in the order of their names, the kinds of a manifest in their order in it, and after a
+          # failure everything again 15 s later. `cert-manager-helm` came before this one, which kept the controller and
+          # its webhook waiting for that second pass
+          kubernetes.objects =
+            kubelib.fromYAML (builtins.readFile certManager.manifest)
+            ++ kubelib.fromYAML (builtins.readFile ./cert-manager-webhook-libdns.yaml);
+          kubernetes.resources =
+            let
+              acmeIssuer = server: privateKey: webhook-config: {
+                metadata.namespace = null;
+                spec.acme = {
+                  inherit server;
+                  privateKeySecretRef.name = privateKey;
+                  solvers = [
+                    {
+                      dns01.webhook = {
+                        groupName = "cluster.local";
+                        solverName = "libdns";
+                        config = {
+                          inherit (webhook-config) provider;
+                          secretRef = {
+                            namespace = "cert-manager";
+                            name = webhook-config.secretName;
+                          };
                         };
                       };
-                    };
+                    }
+                  ];
+                };
+              };
+            in
+            {
+              namespaces.cert-manager.metadata.namespace = null;
+              clusterIssuers = {
+                selfsigned = {
+                  metadata.namespace = null;
+                  spec.selfSigned = { };
+                };
+                letsencrypt-staging =
+                  acmeIssuer "https://acme-staging-v02.api.letsencrypt.org/directory" "letsencrypt-staging"
+                    cfg.acme-staging-issuer.webhook-config;
+                letsencrypt-production =
+                  acmeIssuer "https://acme-v02.api.letsencrypt.org/directory" "letsencrypt-production"
+                    cfg.acme-production-issuer.webhook-config;
+              };
+              roles."cert-manager-webhook-libdns:secret-reader" = {
+                metadata.labels."app.kubernetes.io/name" = "cert-manager-webhook-libdns";
+                rules = [
+                  {
+                    apiGroups = [ "" ];
+                    resources = [ "secrets" ];
+                    resourceNames = [
+                      cfg.acme-staging-issuer.webhook-config.secretName
+                      cfg.acme-production-issuer.webhook-config.secretName
+                    ];
+                    verbs = [
+                      "get"
+                      "watch"
+                    ];
                   }
                 ];
               };
             };
-          in
-          {
-            namespaces.cert-manager.metadata.namespace = null;
-            clusterIssuers = {
-              selfsigned = {
-                metadata.namespace = null;
-                spec.selfSigned = { };
+          submodules.instances = {
+            # The webhook of the release: the controller and the API server call it
+            webhook = {
+              name = "cert-manager-webhook";
+              submodule = "pods";
+              args = {
+                selector = {
+                  "app.kubernetes.io/name" = "webhook";
+                  "app.kubernetes.io/component" = "webhook";
+                  "app.kubernetes.io/instance" = "cert-manager";
+                };
+                ports.https = 10250;
+                apiServerPorts = [ "https" ];
               };
-              letsencrypt-staging =
-                acmeIssuer "https://acme-staging-v02.api.letsencrypt.org/directory" "letsencrypt-staging"
-                  cfg.acme-staging-issuer.webhook-config;
-              letsencrypt-production =
-                acmeIssuer "https://acme-v02.api.letsencrypt.org/directory" "letsencrypt-production"
-                  cfg.acme-production-issuer.webhook-config;
             };
-            roles."cert-manager-webhook-libdns:secret-reader" = {
-              metadata.labels."app.kubernetes.io/name" = "cert-manager-webhook-libdns";
-              rules = [
-                {
-                  apiGroups = [ "" ];
-                  resources = [ "secrets" ];
-                  resourceNames = [
-                    cfg.acme-staging-issuer.webhook-config.secretName
-                    cfg.acme-production-issuer.webhook-config.secretName
-                  ];
-                  verbs = [
-                    "get"
-                    "watch"
-                  ];
-                }
-              ];
-            };
-          };
-        submodules.instances = {
-          # The webhook of the release: the controller and the API server call it
-          webhook = {
-            name = "cert-manager-webhook";
-            submodule = "pods";
-            args = {
-              selector = {
-                "app.kubernetes.io/name" = "webhook";
-                "app.kubernetes.io/component" = "webhook";
-                "app.kubernetes.io/instance" = "cert-manager";
-              };
-              ports.https = 10250;
-              apiServerPorts = [ "https" ];
-            };
-          };
-          webhook-libdns = {
-            name = "cert-manager-webhook-libdns";
-            submodule = "deployment";
-            args = {
-              allowEgress = [
-                "apiserver"
-                "internet"
-              ];
-              ports.https = 8443;
-              # Only the API server calls it
-              policyPorts = [ ];
-              apiServerPorts = [ "https" ];
-              container = {
-                image = "${webhookImage.buildArgs.name}:${webhookImage.imageTag}";
-                imagePullPolicy = "Never";
-                args = [
-                  "--tls-cert-file=/tls/tls.crt"
-                  "--tls-private-key-file=/tls/tls.key"
-                  "--secure-port=8443"
+            webhook-libdns = {
+              name = "cert-manager-webhook-libdns";
+              submodule = "deployment";
+              args = {
+                allowEgress = [
+                  "apiserver"
+                  "internet"
                 ];
-                env.GROUP_NAME.value = "cluster.local";
-                livenessProbe.httpGet = {
-                  scheme = "HTTPS";
-                  path = "/healthz";
-                  port = "https";
-                };
-                readinessProbe.httpGet = {
-                  scheme = "HTTPS";
-                  path = "/healthz";
-                  port = "https";
-                };
-                volumeMounts."/tls" = {
-                  name = "tls";
-                  readOnly = true;
+                ports.https = 8443;
+                # Only the API server calls it
+                policyPorts = [ ];
+                apiServerPorts = [ "https" ];
+                container = {
+                  image = "${webhookImage.buildArgs.name}:${webhookImage.imageTag}";
+                  imagePullPolicy = "Never";
+                  args = [
+                    "--tls-cert-file=/tls/tls.crt"
+                    "--tls-private-key-file=/tls/tls.key"
+                    "--secure-port=8443"
+                  ];
+                  env.GROUP_NAME.value = "cluster.local";
+                  livenessProbe.httpGet = {
+                    scheme = "HTTPS";
+                    path = "/healthz";
+                    port = "https";
+                  };
+                  readinessProbe.httpGet = {
+                    scheme = "HTTPS";
+                    path = "/healthz";
+                    port = "https";
+                  };
+                  volumeMounts."/tls" = {
+                    name = "tls";
+                    readOnly = true;
+                  };
                 };
               };
+              config.kubernetes.resources.deployments.cert-manager-webhook-libdns.spec.template.spec = {
+                serviceAccountName = "cert-manager-webhook-libdns";
+                securityContext.fsGroup = 1001;
+                volumes.tls.secret.secretName = "cert-manager-webhook-libdns-tls";
+              };
             };
-            config.kubernetes.resources.deployments.cert-manager-webhook-libdns.spec.template.spec = {
-              serviceAccountName = "cert-manager-webhook-libdns";
-              securityContext.fsGroup = 1001;
-              volumes.tls.secret.secretName = "cert-manager-webhook-libdns-tls";
-            };
-          };
-          webhook-libdns-service = {
-            name = "cert-manager-webhook-libdns";
-            submodule = "service";
-            args.ports.https = {
-              port = 443;
-              targetPort = 8443;
+            webhook-libdns-service = {
+              name = "cert-manager-webhook-libdns";
+              submodule = "service";
+              args.ports.https = {
+                port = 443;
+                targetPort = 8443;
+              };
             };
           };
         };
       };
-    };
-  };
+    })
+  ];
 }

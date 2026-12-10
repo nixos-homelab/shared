@@ -1,6 +1,6 @@
 # How cert-manager's logs are parsed: klog in all its containers
 { inputs, ... }:
-{ lib, ... }:
+{ config, lib, ... }:
 let
   klog = container: {
     namespace = "cert-manager";
@@ -10,7 +10,7 @@ let
 in
 {
   imports = [ inputs.homelab-monitoring.nixosModules.alloy ];
-  config.homelab.alloy.logs.pods = {
+  config.homelab.alloy.logs.pods = lib.mkIf config.homelab.cert-manager.enable {
     cert-manager-controller = klog "cert-manager-controller" // {
       examples = [
         {
