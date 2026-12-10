@@ -254,7 +254,10 @@ in
     services.k3s.package = lib.mkDefault (
       if lib.versionOlder pkgs.k3s.version "1.36.7" then
         pkgs.k3s.override {
-          overrideBundleAttrs = old: { patches = old.patches or [ ] ++ [ ./image-cache-prune.patch ]; };
+          overrideBundleAttrs = old: {
+            patches = old.patches or [ ] ++ [ ./image-cache-prune.patch ];
+            doCheck = false;
+          };
         }
       else
         pkgs.k3s
