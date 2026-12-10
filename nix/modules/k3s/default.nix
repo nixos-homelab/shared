@@ -137,11 +137,15 @@ in
     bundledNetworking = lib.mkEnableOption ''
       k3s' own flannel, kube-proxy and network policy controller, for a cluster without a CNI module such as
       networking's Cilium'';
-    zstdImages = lib.mkEnableOption ''
-      recompressing the images into OCI archives with zstd-compressed layers: about half the size in the store, and
-      the first import (every image) about a third as long, as containerd keeps the layers compressed. It takes a few
-      seconds of build per image. Meant for systems that are copied whole (installer and disk images), as later
-      deploys import only the images that changed'';
+    zstdImages = lib.mkOption {
+      description = ''
+        Whether to recompress the images into OCI archives with zstd-compressed layers: about half the size in the
+        store, and the first import (every image) about a third as long, as containerd keeps the layers compressed.
+        It takes a few seconds of build per image; later deploys import only the images that changed.
+      '';
+      type = lib.types.bool;
+      default = true;
+    };
   };
   imports = [
     self.nixosModules.cluster
