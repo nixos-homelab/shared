@@ -46,7 +46,7 @@ it:
 
 ```console
 $ nix run github:nixos-homelab/shared#dev-cluster -- start
-$ nix run github:nixos-homelab/shared#dev-cluster -- load .#nixosTests.grafana
+$ nix run github:nixos-homelab/shared#dev-cluster -- load .#nixosTests.monitoring
 $ nix run github:nixos-homelab/shared#dev-cluster -- kubectl get pods -A
 $ nix run github:nixos-homelab/shared#dev-cluster -- stop
 ```

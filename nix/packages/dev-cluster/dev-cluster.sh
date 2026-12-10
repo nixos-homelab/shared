@@ -24,7 +24,7 @@ load: puts the payload of a NixOS test's node where k3s picks it up while it
   runs: its manifests in k3s' manifests directory, which k3s' deploy controller
   applies as on the node, and its image archives in the image directory; then
   runs the node's setup-secrets for its cluster group. TEST is a flake
-  reference with the test's attribute, as in .#nixosTests.grafana (looked up
+  reference with the test's attribute, as in .#nixosTests.monitoring (looked up
   as given, then under legacyPackages, packages and checks of this system).
   The node is the one running k3s, unless --node names it.
 kubectl: kubectl against the cluster.

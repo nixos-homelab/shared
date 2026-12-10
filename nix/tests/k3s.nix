@@ -28,7 +28,7 @@ pkgs.testers.runNixOSTest {
       };
       virtualisation = {
         memorySize = 4096;
-        cores = 2;
+        cores = 4;
         diskSize = 8192;
       };
       # A cluster secret through the helpers: generated while missing, kept after that, restarting a Deployment the test
