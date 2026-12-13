@@ -5,7 +5,6 @@
   lib,
   name,
   args,
-  config,
   ...
 }:
 let
@@ -67,14 +66,8 @@ in
       defaultText = lib.literalExpression ''{ "app.kubernetes.io/name" = name; }'';
       internal = true;
     };
-    gatewayPort = mkOption {
-      description = "Container port a Gateway of the instance routes to.";
-      type = types.nullOr types.port;
-      default = null;
-      internal = true;
-    };
     portSources = mkOption {
-      description = "The sources of each of `ports`: its `from`, and `gateway` on the `gatewayPort`.";
+      description = "The sources of each of `ports`: its `from`, and `gateway` on the port the Gateway of a workload routes to.";
       type = types.attrsOf (types.listOf types.str);
       internal = true;
     };
@@ -82,8 +75,10 @@ in
   config = {
     # Lets the CNI module single out the submodules with policy intent
     _m.features = [ "pod-policy" ];
+    # `ingressPort` is an argument of the workload alone. An option here for it would have to be a scalar, which the
+    # `{ }` kubenix defines for every option of a submodule that can nest instances doesn't fit
     portSources = lib.mapAttrs (
-      _: p: lib.unique (p.from ++ lib.optional (p.containerPort == config.gatewayPort) "gateway")
+      _: p: lib.unique (p.from ++ lib.optional (p.containerPort == args.ingressPort or null) "gateway")
     ) args.ports;
   };
 }

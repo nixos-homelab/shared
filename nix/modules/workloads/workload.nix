@@ -72,7 +72,6 @@ in
   config = {
     submodule.name = "workload";
     submodule.passthru.kubernetes.objects = config.kubernetes.objects;
-    gatewayPort = args.ingressPort;
     submodule.args.allowEgress = lib.optional args.serviceAccount "apiserver";
     kubernetes = {
       resources = {
