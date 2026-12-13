@@ -201,8 +201,13 @@ in
                   "app.kubernetes.io/component" = "webhook";
                   "app.kubernetes.io/instance" = "cert-manager";
                 };
-                ports.https = 10250;
-                apiServerPorts = [ "https" ];
+                ports.https = {
+                  containerPort = 10250;
+                  from = [
+                    "pods"
+                    "apiserver"
+                  ];
+                };
               };
             };
             webhook-libdns = {
@@ -213,10 +218,10 @@ in
                   "apiserver"
                   "internet"
                 ];
-                ports.https = 8443;
-                # Only the API server calls it
-                policyPorts = [ ];
-                apiServerPorts = [ "https" ];
+                ports.https = {
+                  containerPort = 8443;
+                  from = [ "apiserver" ];
+                };
                 container = {
                   image = "${webhookImage.buildArgs.name}:${webhookImage.imageTag}";
                   imagePullPolicy = "Never";

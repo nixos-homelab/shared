@@ -79,32 +79,45 @@ homelab.kubernetes.submodules.instances.grafana = {
   capabilities dropped, `NET_BIND_SERVICE` added when it has ports); set
   `securityContext.capabilities.add` for more.
 - `ports`: the container ports by name, a port number or
-  `{ containerPort; protocol; }`. They also make the Service, with the
-  same names.
+  `{ containerPort; protocol; from; }`. They also make the Service, with
+  the same names. `from` says who may reach the port; see below.
 - `dataPath`: a 1Gi PersistentVolumeClaim named after the workload,
   mounted here in the main container.
 - `ingressPort`: a Gateway at `<gateway.subdomain>.<gateway.domain>`
   (the bare domain when `gateway.subdomain = null`) routing to this
-  Service port, with a redirect from HTTP; allows ingress from `gateway`.
-  `httpRouteRules` go ahead of the catch-all rule.
+  Service port, with a redirect from HTTP; the Gateway may reach that
+  port. `httpRouteRules` go ahead of the catch-all rule.
+  `gateway.addresses` asks for fixed IP addresses for the Gateway.
 - `serviceAccount`: a ServiceAccount named after the workload, its token
   mounted in the pod, and egress to `apiserver`, for pods that call the
   Kubernetes API. Roles are bound to it outside the workload.
-- `policyPorts`: the names of the `ports` other pods may reach, all of
-  them by default; see below.
-- `apiServerPorts`, `worldPorts`: the names of the `ports` the API server
-  and the world outside the cluster may reach, none by default.
-- `allowIngress`/`allowEgress`: the pod labels
-  `cluster.local/<workload>-ingress`/`-egress: allow`, for the label
-  selectors of the network policies.
+- `allowEgress`: what the pod may connect to, as the pod labels
+  `cluster.local/<name>-egress: allow`: another workload by its name, or
+  a destination the CNI module knows, such as `internet` or `apiserver`.
+
+Who may reach a port is the list `from` on it, `[ "pods" ]` unless set:
+
+| Source | Who |
+|---|---|
+| `pods` | Pods labeled `cluster.local/<workload>-egress: allow`, which is what naming the workload in their `allowEgress` does |
+| `apiserver` | The Kubernetes API server, as it calls admission webhooks and API services |
+| `gateway` | The Gateways of the cluster. The workload adds it to the port `ingressPort` names |
+| `all` | Any source, in or outside the cluster |
+| any other name | The CIDR group of that name the CNI module knows, such as `local-lan` |
+
+```nix
+ports = {
+  web = { containerPort = 8443; from = [ "pods" "local-lan" ]; };
+  inform = { containerPort = 8080; from = [ "local-lan" ]; };
+};
+```
 
 The workload holds no network policies of its own, only this intent
 (`policy.nix`). The module of the CNI turns it into policies for every
-instance with the feature `pod-policy` through `submodules.defaults`:
+instance with the feature `pod-policy` through `submodules.defaults`, as
 [networking's
 cilium](https://github.com/nixos-homelab/networking/blob/main/nix/modules/cilium/README.md)
-lets pods labeled `cluster.local/<workload>-egress: allow` reach the
-`policyPorts`, and so on. Without a CNI module there are none.
+does. Without a CNI module there are none.
 - `securityContext`: `runAsUser`, `runAsGroup` (also the `fsGroup`) and
   `supplementalGroups` of the pod. They default to
   `homelab.workloads.securityContext`, as `gateway.domain`,
@@ -129,8 +142,8 @@ every submodule that runs pods; `submodules.defaults` with
 ## deployment, daemonset, job, cronjob, script
 
 The pod alone, in the resource that runs it, named after the instance:
-`container`, `ports`, `policyPorts`, `apiServerPorts`, `worldPorts`,
-`allowIngress`, `allowEgress` and `securityContext` as in the workload, with no Namespace or Service. A Deployment
+`container`, `ports`, `allowEgress` and `securityContext` as in the
+workload, with no Namespace or Service. A Deployment
 is recreated on change; the pod of a Job or CronJob isn't restarted
 unless the instance sets `restartPolicy`. `cronjob` takes the `schedule`.
 
@@ -171,8 +184,8 @@ homelab.kubernetes.submodules.instances.alloy = {
 ## pods
 
 The policy intent of pods something else runs (a release, a static
-manifest, another module): `ports`, `policyPorts`, `apiServerPorts` and
-`worldPorts` as in the workload, for the pods with the labels `selector`
+manifest, another module): `ports` as in the workload, for the pods
+with the labels `selector`
 in the namespace of the instance, `app.kubernetes.io/name` of the
 instance name unless set. It writes no objects; the CNI module adds the
 policies as for any pod.
@@ -186,8 +199,7 @@ homelab.kubernetes.submodules.instances.cert-manager.config.submodules.instances
       "app.kubernetes.io/name" = "webhook";
       "app.kubernetes.io/instance" = "cert-manager";
     };
-    ports.https = 10250;
-    apiServerPorts = [ "https" ];
+    ports.https = { containerPort = 10250; from = [ "pods" "apiserver" ]; };
   };
 };
 ```

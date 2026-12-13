@@ -33,16 +33,17 @@ in
     ) options.k8sss.images;
     homelab.cluster.images = images.images;
     k8sss.dnsNames = [ "${config.networking.hostName}.${config.homelab.workloads.domain}" ];
-    # Next to the objects k8sss puts in the manifest k8sss: who may reach step-ca, the pods labeled
-    # `cluster.local/k8sss-egress: allow` and, through the NodePort, the world. Policies match the port of the pod
+    # Next to the objects k8sss puts in the manifest k8sss: who may reach step-ca. Policies match the port of the pod
     # (`api`, 9000 in the k8sss module), not the NodePort.
     homelab.kubernetes.submodules.instances.k8sss = lib.mkIf config.k8sss.enable {
       submodule = "manifest";
       config.submodules.instances.k8sss = {
         submodule = "pods";
         args = {
-          ports.api = 9000;
-          worldPorts = lib.optional (config.k8sss.nodePort != null) "api";
+          ports.api = {
+            containerPort = 9000;
+            from = [ (if config.k8sss.nodePort != null then "all" else "pods") ];
+          };
         };
       };
     };

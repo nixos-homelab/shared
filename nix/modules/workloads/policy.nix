@@ -1,10 +1,11 @@
-# Who may reach the pods of an instance, as CNI-neutral intent: the ports of the pods by name, and which of them other
-# pods, the API server and the world outside the cluster may reach. The module of the CNI turns it into policies for
-# every submodule with the feature `pod-policy` through `submodules.defaults`; without one there are none.
+# Who may reach the pods of an instance, as CNI-neutral intent: the ports of the pods by name, each with the sources
+# that may reach it. The module of the CNI turns `portSources` into policies for every submodule with the feature
+# `pod-policy` through `submodules.defaults`; without one there are none.
 {
   lib,
   name,
   args,
+  config,
   ...
 }:
 let
@@ -27,41 +28,36 @@ let
           );
           default = null;
         };
+        from = mkOption {
+          description = ''
+            Who may reach the port: `pods` (pods labeled `cluster.local/<name>-egress: allow`, from any namespace),
+            `apiserver` (the Kubernetes API server, as it calls admission webhooks and API services), `gateway` (the
+            Gateways of the cluster), `all` (any source, in or outside the cluster), or the name of a CIDR group the
+            CNI module knows, such as `local-lan`. Nobody when empty.
+          '';
+          type = types.listOf types.str;
+          default = [ "pods" ];
+        };
       };
     }
   );
-  portNames = types.listOf (types.enum (lib.attrNames args.ports));
 in
 {
   options = {
-    submodule.args = {
-      ports = mkOption {
-        description = "Ports of the pod by name: a port number, or `containerPort` and `protocol`.";
-        type = types.attrsOf port;
-        default = { };
-        example = {
-          web = 3000;
-          dns = {
-            containerPort = 53;
-            protocol = "UDP";
-          };
+    submodule.args.ports = mkOption {
+      description = "Ports of the pod by name: a port number, or `containerPort`, `protocol` and `from`.";
+      type = types.attrsOf port;
+      default = { };
+      example = {
+        web = 3000;
+        dns = {
+          containerPort = 53;
+          protocol = "UDP";
+          from = [
+            "pods"
+            "local-lan"
+          ];
         };
-      };
-      policyPorts = mkOption {
-        description = "Names of the `ports` other pods may reach: pods labeled `cluster.local/<name>-egress: allow` may connect to them, from any namespace. None, no such policies.";
-        type = portNames;
-        default = lib.attrNames args.ports;
-        defaultText = lib.literalExpression "lib.attrNames args.ports";
-      };
-      apiServerPorts = mkOption {
-        description = "Names of the `ports` the Kubernetes API server may reach, as it calls admission webhooks and API services.";
-        type = portNames;
-        default = [ ];
-      };
-      worldPorts = mkOption {
-        description = "Names of the `ports` reachable from outside the cluster.";
-        type = portNames;
-        default = [ ];
       };
     };
     policySelector = mkOption {
@@ -71,7 +67,23 @@ in
       defaultText = lib.literalExpression ''{ "app.kubernetes.io/name" = name; }'';
       internal = true;
     };
+    gatewayPort = mkOption {
+      description = "Container port a Gateway of the instance routes to.";
+      type = types.nullOr types.port;
+      default = null;
+      internal = true;
+    };
+    portSources = mkOption {
+      description = "The sources of each of `ports`: its `from`, and `gateway` on the `gatewayPort`.";
+      type = types.attrsOf (types.listOf types.str);
+      internal = true;
+    };
   };
-  # Lets the CNI module single out the submodules with policy intent
-  config._m.features = [ "pod-policy" ];
+  config = {
+    # Lets the CNI module single out the submodules with policy intent
+    _m.features = [ "pod-policy" ];
+    portSources = lib.mapAttrs (
+      _: p: lib.unique (p.from ++ lib.optional (p.containerPort == config.gatewayPort) "gateway")
+    ) args.ports;
+  };
 }

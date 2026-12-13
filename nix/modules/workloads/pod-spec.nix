@@ -10,7 +10,7 @@ let
   inherit (lib) mkOption mkDefault types;
 in
 {
-  # `ports`, `policyPorts` and the other policy intent
+  # `ports` and who may reach them
   imports = [ ./policy.nix ];
   options = {
     submodule.args = {
@@ -18,11 +18,6 @@ in
         description = "The main container, a module of the kubenix Container type. Its name, ports and security context are set here.";
         type = types.deferredModule;
         default = { };
-      };
-      allowIngress = mkOption {
-        description = "Workloads whose pods may connect to this one, as the label `cluster.local/<workload>-ingress: allow` on the pods.";
-        type = types.listOf types.str;
-        default = [ ];
       };
       allowEgress = mkOption {
         description = "Workloads this one may connect to, as the label `cluster.local/<workload>-egress: allow` on the pods.";
@@ -63,7 +58,6 @@ in
       metadata.labels = {
         "app.kubernetes.io/name" = name;
       }
-      // lib.genAttrs (map (w: "cluster.local/${w}-ingress") args.allowIngress) (_: "allow")
       // lib.genAttrs (map (w: "cluster.local/${w}-egress") args.allowEgress) (_: "allow");
       spec = {
         securityContext = {
@@ -77,7 +71,11 @@ in
           (_: { imports = [ args.container ]; })
           {
           # Unset without ports: kubenix writes an empty attribute set as `ports: []`
-          ports = lib.mkIf (args.ports != { }) (lib.mapAttrs (_: p: lib.filterAttrs (_: v: v != null) p) args.ports);
+          ports = lib.mkIf (args.ports != { }) (
+            lib.mapAttrs (
+              _: p: { inherit (p) containerPort; } // lib.optionalAttrs (p.protocol != null) { inherit (p) protocol; }
+            ) args.ports
+          );
           securityContext = {
             allowPrivilegeEscalation = mkDefault false;
             readOnlyRootFilesystem = mkDefault true;

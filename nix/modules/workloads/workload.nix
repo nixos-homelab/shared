@@ -29,7 +29,7 @@ in
       default = null;
     };
     ingressPort = mkOption {
-      description = "Port of the Service the Gateway routes to; allows ingress from the gateway.";
+      description = "Port of the Service the Gateway routes to; the Gateway may reach it.";
       type = types.nullOr types.port;
       default = null;
     };
@@ -62,12 +62,17 @@ in
         description = "cert-manager ClusterIssuer of the Gateway certificate.";
         type = types.str;
       };
+      addresses = mkOption {
+        description = "IP addresses the Gateway asks for; one the cluster picks when empty.";
+        type = types.listOf types.str;
+        default = [ ];
+      };
     };
   };
   config = {
     submodule.name = "workload";
     submodule.passthru.kubernetes.objects = config.kubernetes.objects;
-    submodule.args.allowIngress = lib.optional (args.ingressPort != null) "gateway";
+    gatewayPort = args.ingressPort;
     submodule.args.allowEgress = lib.optional args.serviceAccount "apiserver";
     kubernetes = {
       resources = {
@@ -123,6 +128,12 @@ in
             };
             spec = {
               gatewayClassName = args.gateway.className;
+              addresses = lib.mkIf (args.gateway.addresses != [ ]) (
+                map (value: {
+                  type = "IPAddress";
+                  inherit value;
+                }) args.gateway.addresses
+              );
               listeners = [
                 {
                   inherit hostname;

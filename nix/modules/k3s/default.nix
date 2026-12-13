@@ -183,8 +183,8 @@ in
       ];
     };
     # The policy intent of the metrics-server k3s bundles, unless a module deploys one: the API server calls it as the
-    # metrics API, pods labeled `cluster.local/metrics-server-egress: allow` may reach it. Its own egress, to the
-    # kubelets and the API server, is up to the module of the CNI, as the policy intent has no egress
+    # metrics API. Its own egress, to the kubelets and the API server, is up to the module of the CNI, as the policy
+    # intent has no egress
     homelab.kubernetes.submodules.instances.metrics-server-policy =
       lib.mkIf (!provided "metrics-server")
         {
@@ -195,8 +195,13 @@ in
               submodule = "pods";
               args = {
                 selector.k8s-app = "metrics-server";
-                ports.https = 10250;
-                apiServerPorts = [ "https" ];
+                ports.https = {
+                  containerPort = 10250;
+                  from = [
+                    "pods"
+                    "apiserver"
+                  ];
+                };
               };
             };
           };
