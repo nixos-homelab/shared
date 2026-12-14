@@ -100,7 +100,7 @@ in
             metadata = { inherit labels; };
             spec = {
               accessModes = [ "ReadWriteOnce" ];
-              resources.requests.storage = "1Gi";
+              resources.requests.storage = lib.mkOptionDefault "1Gi";
               volumeMode = "Filesystem";
             };
           };
