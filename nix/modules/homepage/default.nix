@@ -76,10 +76,6 @@ in
   options.homelab.homepage = {
     enable = lib.mkEnableOption "homepage";
     debug = lib.mkEnableOption "debug mode";
-    allowEgress = lib.mkOption {
-      description = "Which services homepage should be allowed access to";
-      type = lib.types.listOf lib.types.str;
-    };
     envByName = lib.mkOption {
       description = "Additional environment options to add to the homepage container";
       type = lib.types.attrsOf lib.types.anything;
@@ -208,7 +204,7 @@ in
     homelab.kubernetes.submodules.instances.homepage = {
       submodule = "workload";
       args = {
-        allowEgress = [ "apiserver" ] ++ cfg.allowEgress;
+        allowEgress = [ "apiserver" ];
         ingressPort = 3000;
         gateway.subdomain = null;
         ports.web = 3000;

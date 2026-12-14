@@ -181,10 +181,7 @@
                 {
                   homelab = {
                     cert-manager.enable = true;
-                    homepage = {
-                      enable = true;
-                      allowEgress = [ ];
-                    };
+                    homepage.enable = true;
                     k8sss.enable = true;
                     # Evaluates the metrics parts of the modules, off with Alloy
                     alloy.enable = true;
