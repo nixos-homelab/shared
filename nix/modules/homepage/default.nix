@@ -85,11 +85,6 @@ in
       type = lib.types.attrsOf lib.types.anything;
       default = { };
     };
-    envFrom = lib.mkOption {
-      description = "Additional environment options to add to the homepage container";
-      type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
-      default = [ ];
-    };
     backgroundImage = lib.mkOption {
       description = "Background image";
       type = lib.types.path;

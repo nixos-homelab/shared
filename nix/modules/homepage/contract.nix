@@ -50,6 +50,11 @@ in
       defaultText = lib.literalExpression "config.homelab.homepage.providedBy != [ ]";
       readOnly = true;
     };
+    envFrom = lib.mkOption {
+      description = "Additional environment options to add to the homepage container";
+      type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
+      default = [ ];
+    };
     widgets = lib.mkOption {
       description = "Information widgets to add to homepage, <TYPE> -> <SETTINGS>";
       type = lib.types.attrsOf (

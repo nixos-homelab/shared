@@ -80,10 +80,11 @@ gate: the VM tests are.
   secrets setup-secrets writes for it.
 - **homepage-contract**: the options other modules write their entries
   to (`homelab.homepage.{services,widgets,bookmarks}`), each with the
-  workloads homepage has to reach and the secrets it reads, and the
-  read-only `homelab.homepage.present`. It imports nothing of the
-  cluster, so a module can add an entry whether or not the host runs
-  homepage.
+  workloads homepage has to reach and the secrets it reads;
+  `homelab.homepage.envFrom` for Secrets homepage loads that the writer
+  provides itself; and the read-only `homelab.homepage.present`. It
+  imports nothing of the cluster, so a module can add an entry whether
+  or not the host runs homepage.
 - **cert-manager**: cert-manager plus a LibDNS ACME webhook, for
   automated TLS certificates.
 - **k8sss**: deploys [k8sss](https://github.com/andsens/k8sss) for
