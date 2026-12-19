@@ -9,6 +9,10 @@ let
   ccfg = config.homelab.cluster;
   cfg = config.homelab.homepage;
   kubelib = inputs.kube-generators.lib { inherit pkgs; };
+  entries = lib.filter (entry: entry.enable) (
+    lib.concatMap lib.attrValues (lib.attrValues cfg.services) ++ lib.attrValues cfg.widgets
+  );
+  secrets = lib.sortOn ({ name, ... }: name) (lib.concatMap (entry: lib.attrsToList entry.secrets) entries);
   # Attribute names can't carry the store path's string context
   backgroundAsset = "background.${builtins.unsafeDiscardStringContext (lib.last (lib.splitString "." "${cfg.backgroundImage}"))}";
   assets = pkgs.stdenvNoCC.mkDerivation {
@@ -99,94 +103,24 @@ in
       type = lib.types.attrsOf lib.types.path;
       default = { };
     };
-    widgets = lib.mkOption {
-      description = "Information widgets to add to homepage, <TYPE> -> <SETTINGS>";
-      type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            enable = lib.mkEnableOption "the widget";
-            sort = lib.mkOption {
-              description = "Sorting key of the widget";
-              type = lib.types.int;
-              default = 100;
-            };
-            settings = lib.mkOption {
-              description = "Widget settings";
-              type = lib.types.attrsOf lib.types.anything;
-              default = { };
-            };
-          };
-        }
-      );
-      default = { };
-    };
-    services = lib.mkOption {
-      description = "Services to add to homepage. The structure is <SECTION>.<NAME>.{SETTINGS}";
-      type = lib.types.attrsOf (
-        lib.types.attrsOf (
-          lib.types.submodule {
-            options = {
-              enable = lib.mkEnableOption "the service";
-              sort = lib.mkOption {
-                description = "Sorting key of the service";
-                type = lib.types.int;
-                default = 100;
-              };
-              description = lib.mkOption {
-                description = "Description of the service";
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-              };
-              href = lib.mkOption {
-                description = "Link to the service";
-                type = lib.types.str;
-              };
-              icon = lib.mkOption {
-                description = "Reference to an icon";
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-              };
-              widgets = lib.mkOption {
-                description = "Widget configurations";
-                type = lib.types.listOf (lib.types.attrsOf lib.types.anything);
-                default = [ ];
-              };
-            };
-          }
-        )
-      );
-      default = { };
-    };
-    bookmarks = lib.mkOption {
-      description = "Bookmarks to add to homepage. The structure is <SECTION>.<NAME>.{SETTINGS}";
-      type = lib.types.attrsOf (
-        lib.types.attrsOf (
-          lib.types.submodule {
-            options = {
-              enable = lib.mkEnableOption "the bookmark";
-              description = lib.mkOption {
-                description = "Description of the link";
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-              };
-              href = lib.mkOption {
-                description = "Link for the bookmark";
-                type = lib.types.str;
-              };
-              icon = lib.mkOption {
-                description = "Reference to an icon";
-                type = lib.types.nullOr lib.types.str;
-                default = null;
-              };
-            };
-          }
-        )
-      );
-      default = { };
-    };
   };
-  imports = [ self.nixosModules.cluster ];
+  imports = [
+    self.nixosModules.cluster
+    self.nixosModules.homepage-contract
+    inputs.setup-secrets.nixosModules.default
+  ];
   config = lib.mkIf cfg.enable {
+    homelab.homepage.providedBy = [ "homepage" ];
+    homelab.homepage.envFrom = map ({ name, ... }: { secretRef.name = name; }) secrets;
+    setup-secrets.destinations = map (
+      { name, value }:
+      self.lib.setup-secrets.kubeSecretDestination pkgs {
+        logPrefix = "Homepage (${value.label})";
+        namespace = "homepage";
+        inherit name;
+        inherit (value) data;
+      }
+    ) secrets;
     homelab.homepage.assets.${backgroundAsset} = cfg.backgroundImage;
     # The CPU, memory and network of the node, read by homepage from inside its own pod (systeminformation), not
     # through the metrics API
@@ -204,7 +138,7 @@ in
     homelab.kubernetes.submodules.instances.homepage = {
       submodule = "workload";
       args = {
-        allowEgress = [ "apiserver" ];
+        allowEgress = [ "apiserver" ] ++ lib.sort lib.lessThan (lib.concatMap (entry: entry.egress) entries);
         ingressPort = 3000;
         gateway.subdomain = null;
         ports.web = 3000;
@@ -248,7 +182,7 @@ in
               )
             else
               spec
-          ) cfg.envFrom;
+          ) (lib.sortOn builtins.toJSON cfg.envFrom);
           livenessProbe.httpGet.port = "web";
           readinessProbe.httpGet.port = "web";
           volumeMounts =
@@ -285,7 +219,10 @@ in
           "services.yaml" = builtins.toJSON (
             lib.mapAttrsToList (category: contents: {
               "${category}" = map ({ name, value }: {
-                ${name} = value;
+                ${name} = lib.removeAttrs value [
+                  "egress"
+                  "secrets"
+                ];
               }) (toSortedList contents);
             }) cfg.services
           );

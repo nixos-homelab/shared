@@ -78,6 +78,7 @@
             cert-manager = importApply ./nix/modules/cert-manager { inherit self inputs; };
             cluster = importApply ./nix/modules/cluster { inherit self inputs; };
             homepage = importApply ./nix/modules/homepage { inherit self inputs; };
+            homepage-contract = importApply ./nix/modules/homepage/contract.nix { inherit self inputs; };
             k3s = importApply ./nix/modules/k3s { inherit self inputs; };
             k8sss = importApply ./nix/modules/k8sss { inherit self inputs; };
             workloads = importApply ./nix/modules/workloads { inherit self inputs; };
@@ -218,7 +219,7 @@
                     "homelab.workloads"
                     "homelab.kubernetes"
                   ];
-                  homepage = [ "homelab.homepage.sections" ];
+                  homepage = [ "homelab.homepage" ];
                 };
               };
               manual-docs = inputs.docs.lib.mkdocs.manual {
