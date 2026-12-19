@@ -191,6 +191,92 @@
                 }
               ];
             };
+            # The workloads of this flake with the contracts of Alloy, Grafana, Loki and Mimir and none of their
+            # implementations: the manifests as `manifests` checks them, none of the four present, nothing deployed
+            # for Alloy to scrape
+            checks.without-providers =
+              let
+                providers = [
+                  "alloy"
+                  "grafana"
+                  "loki"
+                  "mimir"
+                ];
+                inherit
+                  (inputs.nixpkgs.lib.nixosSystem {
+                    modules =
+                      lib.attrValues self.nixosModules
+                      ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") providers
+                      ++ [
+                        self.lib.checks.fixture
+                        { nixpkgs.hostPlatform = system; }
+                        {
+                          homelab = {
+                            cert-manager.enable = true;
+                            homepage.enable = true;
+                            k8sss.enable = true;
+                          };
+                        }
+                      ];
+                  })
+                  config
+                  ;
+                present = lib.filter (p: config.homelab.${p}.present) providers;
+              in
+              assert lib.assertMsg (present == [ ]) "Present without an implementation: ${toString present}";
+              pkgs.runCommand "without-providers"
+                {
+                  nativeBuildInputs = [ pkgs.yq-go ];
+                  manifests = self.lib.checks.manifests {
+                    inherit pkgs config;
+                    name = "without-providers";
+                  };
+                }
+                ''
+                  # The cert-manager release serves its metrics whether or not anything scrapes them
+                  scraped=$(yq e -N '(.items[]? // .)
+                    | select(.kind == "ServiceMonitor" or .kind == "PodMonitor"
+                      or ([.. | select(tag == "!!map") | select(has("port") or has("containerPort") or has("image"))
+                        | select(.name | tag == "!!str") | select(.name | test("metrics|exporter"))] | length > 0))
+                    | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${config.homelab.cluster.payload}/*.yaml \
+                    | grep -v '^cert-manager/' || true)
+                  if [[ -n $scraped ]]; then
+                    printf "Deployed for Alloy to scrape:\n%s\n" "$scraped" >&2
+                    exit 1
+                  fi
+                  touch $out
+                '';
+            # Two homepage entries declaring one secret fail with a message naming both
+            checks.homepage-secrets =
+              let
+                inherit
+                  (inputs.nixpkgs.lib.nixosSystem {
+                    modules = lib.attrValues self.nixosModules ++ [
+                      self.lib.checks.fixture
+                      { nixpkgs.hostPlatform = system; }
+                      {
+                        homelab.homepage = {
+                          enable = true;
+                          widgets.first = {
+                            enable = true;
+                            secrets.shared.data.FIRST = "FIRST";
+                          };
+                          services.Section.Second = {
+                            enable = true;
+                            href = "https://second.example.org";
+                            secrets.shared.data.SECOND = "SECOND";
+                          };
+                        };
+                      }
+                    ];
+                  })
+                  config
+                  ;
+                failed = map (a: a.message) (lib.filter (a: !a.assertion) config.assertions);
+                expected = "homelab.homepage.services.Section.Second and homelab.homepage.widgets.first declare the secret shared; it is one Secret in the namespace homepage, so one entry declares it";
+              in
+              assert lib.assertMsg (lib.elem expected failed) "Failed assertions: ${builtins.toJSON failed}";
+              pkgs.writeText "homepage-secrets" expected;
             packages = {
               container-utils = pkgs.callPackage ./nix/packages/container-utils { };
               # k3s for working on modules, in an unprivileged sandbox: `nix run .#dev-cluster -- start`

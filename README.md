@@ -37,7 +37,10 @@ for the typed resources and submodules of `homelab.kubernetes`, and
 ## Checks and the dev cluster
 
 `nix flake check` in a homelab repo runs the fast checks: the manifests
-against their schemas, the log parsers, the queries. The NixOS VM tests
+against their schemas, the log parsers, the queries, and the workloads
+with the contracts of the providers they write to (homepage, Alloy,
+Grafana, Loki, Mimir) and none of the implementations of other repos
+(`without-providers`). The NixOS VM tests
 are in `nixosTests` (`nix build .#nixosTests.<name>`) and run in CI.
 
 To work on a module with real pods, `dev-cluster` runs k3s unprivileged,

@@ -9,10 +9,17 @@ let
   ccfg = config.homelab.cluster;
   cfg = config.homelab.homepage;
   kubelib = inputs.kube-generators.lib { inherit pkgs; };
-  entries = lib.filter (entry: entry.enable) (
-    lib.concatMap lib.attrValues (lib.attrValues cfg.services) ++ lib.attrValues cfg.widgets
+  named = lib.filter ({ value, ... }: value.enable) (
+    lib.concatLists (
+      lib.mapAttrsToList (
+        section: lib.mapAttrsToList (name: value: lib.nameValuePair "services.${section}.${name}" value)
+      ) cfg.services
+    )
+    ++ lib.mapAttrsToList (name: lib.nameValuePair "widgets.${name}") cfg.widgets
   );
+  entries = map ({ value, ... }: value) named;
   secrets = lib.sortOn ({ name, ... }: name) (lib.concatMap (entry: lib.attrsToList entry.secrets) entries);
+  secretOwners = lib.zipAttrs (map ({ name, value }: lib.mapAttrs (_: _: name) value.secrets) named);
   # Attribute names can't carry the store path's string context
   backgroundAsset = "background.${builtins.unsafeDiscardStringContext (lib.last (lib.splitString "." "${cfg.backgroundImage}"))}";
   assets = pkgs.stdenvNoCC.mkDerivation {
@@ -105,6 +112,10 @@ in
     inputs.setup-secrets.nixosModules.default
   ];
   config = lib.mkIf cfg.enable {
+    assertions = lib.mapAttrsToList (secret: owners: {
+      assertion = lib.length owners == 1;
+      message = "homelab.homepage.${lib.concatStringsSep " and homelab.homepage." owners} declare the secret ${secret}; it is one Secret in the namespace homepage, so one entry declares it";
+    }) secretOwners;
     homelab.homepage.providedBy = [ "homepage" ];
     homelab.homepage.envFrom = map ({ name, ... }: { secretRef.name = name; }) secrets;
     setup-secrets.destinations = map (
