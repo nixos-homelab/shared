@@ -192,8 +192,9 @@
               ];
             };
             # The workloads of this flake with the contracts of Alloy, Grafana, Loki and Mimir and none of their
-            # implementations: the manifests as `manifests` checks them, none of the four present, nothing deployed
-            # for Alloy to scrape
+            # implementations; homepage is this flake's own, and the PostgreSQL and Redis implementations would be in
+            # only where a workload asserts on their presence. The manifests as `manifests` checks them, none of the
+            # four present, nothing deployed for Alloy to scrape
             checks.without-providers =
               let
                 providers = [
@@ -236,8 +237,9 @@
                   # The cert-manager release serves its metrics whether or not anything scrapes them
                   scraped=$(yq e -N '(.items[]? // .)
                     | select(.kind == "ServiceMonitor" or .kind == "PodMonitor"
-                      or ([.. | select(tag == "!!map") | select(has("port") or has("containerPort") or has("image"))
-                        | select(.name | tag == "!!str") | select(.name | test("metrics|exporter"))] | length > 0))
+                      or (.kind == "Service" and ([.spec.ports[]? | select(.name // "" | test("metrics"))] | length > 0))
+                      or ([.. | select(tag == "!!map") | select(has("image") and (.name | tag == "!!str"))
+                        | select(.name | test("exporter"))] | length > 0))
                     | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${config.homelab.cluster.payload}/*.yaml \
                     | grep -v '^cert-manager/' || true)
                   if [[ -n $scraped ]]; then
