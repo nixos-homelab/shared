@@ -62,17 +62,6 @@
       };
     in
     {
-      options.homelab.cert-manager.grafana.enable = lib.mkOption {
-        description = "Whether the Services and Cluster dashboards have cert-manager's panels.";
-        type = lib.types.bool;
-        default =
-          config.homelab.cert-manager.metrics.enable
-          && config.homelab.alloy.present
-          && config.homelab.grafana.present;
-        defaultText = lib.literalExpression ''
-          config.homelab.cert-manager.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.present
-        '';
-      };
       config = lib.mkMerge [
         {
           homelab.grafana.home.areas.platform = {
@@ -80,7 +69,7 @@
             namespaces = lib.mkIf config.homelab.cert-manager.enable [ "cert-manager" ];
           };
         }
-        (lib.mkIf config.homelab.cert-manager.grafana.enable {
+        (lib.mkIf (config.homelab.cert-manager.enable && config.homelab.cert-manager.metrics.enable) {
           homelab.grafana.home.health.certificates = {
             title = "Certificates";
             description = "certificates cert-manager has Ready";

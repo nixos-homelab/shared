@@ -22,18 +22,7 @@
         };
     in
     {
-      options.homelab.cert-manager.alerts.enable = lib.mkOption {
-        description = "Whether Grafana alerts on certificates close to expiring and certificates or issuers not ready.";
-        type = lib.types.bool;
-        default =
-          config.homelab.cert-manager.metrics.enable
-          && config.homelab.alloy.present
-          && config.homelab.grafana.alerting.enable;
-        defaultText = lib.literalExpression ''
-          config.homelab.cert-manager.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.alerting.enable
-        '';
-      };
-      config = lib.mkIf cfg.alerts.enable {
+      config = lib.mkIf (cfg.enable && cfg.metrics.enable) {
         homelab.grafana.alerting.groups.cert-manager.rules = {
           expiring-warning = expiring 14 "warning";
           expiring-critical = expiring 7 "critical";

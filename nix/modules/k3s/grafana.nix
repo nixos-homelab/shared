@@ -20,18 +20,6 @@
       ];
     in
     {
-      options.homelab.k3s.grafana.enable = lib.mkOption {
-        description = "Whether the Cluster dashboard has CoreDNS's panels, and k3s' journal while `homelab.loki.grafana.enable` is on.";
-        type = lib.types.bool;
-        default =
-          config.homelab.k3s.enable
-          && config.homelab.k3s.metrics.enable
-          && config.homelab.alloy.present
-          && config.homelab.grafana.present;
-        defaultText = lib.literalExpression ''
-          config.homelab.k3s.enable && config.homelab.k3s.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.present
-        '';
-      };
       config = lib.mkMerge [
         {
           homelab.grafana.home.areas.platform = {
@@ -39,7 +27,7 @@
             namespaces = lib.mkIf config.homelab.k3s.enable [ "kube-system" ];
           };
         }
-        (lib.mkIf config.homelab.k3s.grafana.enable {
+        (lib.mkIf (config.homelab.k3s.enable && config.homelab.k3s.metrics.enable) {
           homelab.grafana.overviews.cluster = {
             title = "Cluster";
             panels =
