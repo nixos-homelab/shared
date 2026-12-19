@@ -12,7 +12,11 @@
 let
   inherit (lib) mkOption types;
   labels."app.kubernetes.io/name" = name;
-  hostname = if args.gateway.subdomain == null then args.gateway.domain else "${args.gateway.subdomain}.${args.gateway.domain}";
+  hostname =
+    if args.gateway.subdomain == null then
+      args.gateway.domain
+    else
+      "${args.gateway.subdomain}.${args.gateway.domain}";
 in
 {
   imports = [
@@ -114,7 +118,8 @@ in
             spec = {
               selector = labels;
               ports = lib.mapAttrs (
-                _: p: { port = p.containerPort; } // lib.optionalAttrs (p.protocol != null) { inherit (p) protocol; }
+                _: p:
+                { port = p.containerPort; } // lib.optionalAttrs (p.protocol != null) { inherit (p) protocol; }
               ) args.ports;
             };
           };

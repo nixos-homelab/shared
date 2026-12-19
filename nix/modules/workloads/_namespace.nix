@@ -9,6 +9,9 @@
 }:
 {
   kubernetes.namespace = lib.mkOverride 900 (
-    if parentConfig.kubernetes.namespace or null != null then parentConfig.kubernetes.namespace else name
+    if parentConfig.kubernetes.namespace or null != null then
+      parentConfig.kubernetes.namespace
+    else
+      name
   );
 }

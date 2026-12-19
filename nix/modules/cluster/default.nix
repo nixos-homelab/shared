@@ -144,7 +144,9 @@ in
       };
       config = {
         homelab.kubernetes.kubernetes.version = lib.versions.majorMinor cfg.kubernetesVersion;
-        homelab.cluster.manifests = lib.mapAttrs (_: content: { inherit content; }) config.homelab.workloads.manifests;
+        homelab.cluster.manifests = lib.mapAttrs (_: content: {
+          inherit content;
+        }) config.homelab.workloads.manifests;
         # Last, where the runner module once put it, so the images keep their order
         homelab.cluster.images = lib.mkAfter [ container-utils ];
       };

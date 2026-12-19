@@ -22,7 +22,9 @@
       links = lib.attrNames config.systemd.tmpfiles.settings."10-k3s";
       keep =
         dir:
-        map (lib.removePrefix "${rancherDir}/${dir}/") (lib.filter (lib.hasPrefix "${rancherDir}/${dir}/") links);
+        map (lib.removePrefix "${rancherDir}/${dir}/") (
+          lib.filter (lib.hasPrefix "${rancherDir}/${dir}/") links
+        );
       manifests = "${cfg.dataDir}/server/manifests";
       pending = "/var/lib/k3s-prune/addons";
       kubectl = "${lib.getExe config.services.k3s.package} kubectl --request-timeout=30s";

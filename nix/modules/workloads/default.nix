@@ -86,7 +86,8 @@
           ];
           # Typed from the pinned CRDs, as the `workload` submodule writes Gateways and HTTPRoutes; a module adds the types
           # of the CRDs it installs here
-          kubernetes.customTypes = lib.concatMap self.lib.crd2types.customTypes (self.lib.crds.pinned pkgs).gatewayAPI.crds;
+          kubernetes.customTypes = lib.concatMap self.lib.crd2types.customTypes (self.lib.crds.pinned pkgs)
+          .gatewayAPI.crds;
           kubernetes.customTypesModuleDefinesCRDSpec = false;
           submodules.imports = [
             ./_cronjob.nix

@@ -119,25 +119,23 @@
               inherit pkgs;
               config =
                 (inputs.nixpkgs.lib.nixosSystem {
-                  modules =
-                    features
-                    ++ [
-                      inputs.homelab-monitoring.nixosModules.alloy
-                      inputs.homelab-monitoring.nixosModules.grafana
-                      inputs.homelab-monitoring.nixosModules.loki
-                      self.lib.checks.fixture
-                      self.lib.checks.certManagerFixture
-                      { nixpkgs.hostPlatform = system; }
-                      {
-                        homelab = {
-                          alloy.enable = true;
-                          grafana.enable = true;
-                          loki.enable = true;
-                          homepage.enable = false;
-                          k8sss.enable = false;
-                        };
-                      }
-                    ];
+                  modules = features ++ [
+                    inputs.homelab-monitoring.nixosModules.alloy
+                    inputs.homelab-monitoring.nixosModules.grafana
+                    inputs.homelab-monitoring.nixosModules.loki
+                    self.lib.checks.fixture
+                    self.lib.checks.certManagerFixture
+                    { nixpkgs.hostPlatform = system; }
+                    {
+                      homelab = {
+                        alloy.enable = true;
+                        grafana.enable = true;
+                        loki.enable = true;
+                        homepage.enable = false;
+                        k8sss.enable = false;
+                      };
+                    }
+                  ];
                 }).config;
               streams = [
                 {
@@ -154,23 +152,21 @@
               inherit pkgs;
               config =
                 (inputs.nixpkgs.lib.nixosSystem {
-                  modules =
-                    features
-                    ++ [
-                      inputs.homelab-monitoring.nixosModules.alloy
-                      inputs.homelab-monitoring.nixosModules.grafana
-                      self.lib.checks.fixture
-                      self.lib.checks.certManagerFixture
-                      { nixpkgs.hostPlatform = system; }
-                      {
-                        homelab = {
-                          alloy.enable = true;
-                          grafana.enable = true;
-                          homepage.enable = false;
-                          k8sss.enable = false;
-                        };
-                      }
-                    ];
+                  modules = features ++ [
+                    inputs.homelab-monitoring.nixosModules.alloy
+                    inputs.homelab-monitoring.nixosModules.grafana
+                    self.lib.checks.fixture
+                    self.lib.checks.certManagerFixture
+                    { nixpkgs.hostPlatform = system; }
+                    {
+                      homelab = {
+                        alloy.enable = true;
+                        grafana.enable = true;
+                        homepage.enable = false;
+                        k8sss.enable = false;
+                      };
+                    }
+                  ];
                 }).config;
             };
             checks.manifests = self.lib.checks.manifests {

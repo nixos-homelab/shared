@@ -70,20 +70,21 @@ in
           # A function: kubenix types take an attribute set as config only, imports included
           (_: { imports = [ args.container ]; })
           {
-          # Unset without ports: kubenix writes an empty attribute set as `ports: []`
-          ports = lib.mkIf (args.ports != { }) (
-            lib.mapAttrs (
-              _: p: { inherit (p) containerPort; } // lib.optionalAttrs (p.protocol != null) { inherit (p) protocol; }
-            ) args.ports
-          );
-          securityContext = {
-            allowPrivilegeEscalation = mkDefault false;
-            readOnlyRootFilesystem = mkDefault true;
-            capabilities = {
-              add = lib.optional (args.ports != { }) "NET_BIND_SERVICE";
-              drop = mkDefault [ "ALL" ];
+            # Unset without ports: kubenix writes an empty attribute set as `ports: []`
+            ports = lib.mkIf (args.ports != { }) (
+              lib.mapAttrs (
+                _: p:
+                { inherit (p) containerPort; } // lib.optionalAttrs (p.protocol != null) { inherit (p) protocol; }
+              ) args.ports
+            );
+            securityContext = {
+              allowPrivilegeEscalation = mkDefault false;
+              readOnlyRootFilesystem = mkDefault true;
+              capabilities = {
+                add = lib.optional (args.ports != { }) "NET_BIND_SERVICE";
+                drop = mkDefault [ "ALL" ];
+              };
             };
-          };
           }
         ];
       };

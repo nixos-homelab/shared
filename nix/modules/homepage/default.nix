@@ -1,4 +1,9 @@
-{ config, inputs, self, ... }:
+{
+  config,
+  inputs,
+  self,
+  ...
+}:
 let
   inherit (config.homelab.features) cluster homepage-contract;
 in
@@ -23,7 +28,9 @@ in
         ++ lib.mapAttrsToList (name: lib.nameValuePair "widgets.${name}") cfg.widgets
       );
       entries = map ({ value, ... }: value) named;
-      secrets = lib.sortOn ({ name, ... }: name) (lib.concatMap (entry: lib.attrsToList entry.secrets) entries);
+      secrets = lib.sortOn ({ name, ... }: name) (
+        lib.concatMap (entry: lib.attrsToList entry.secrets) entries
+      );
       secretOwners = lib.zipAttrs (map ({ name, value }: lib.mapAttrs (_: _: name) value.secrets) named);
       # Attribute names can't carry the store path's string context
       backgroundAsset = "background.${builtins.unsafeDiscardStringContext (lib.last (lib.splitString "." "${cfg.backgroundImage}"))}";
@@ -50,8 +57,7 @@ in
           os = "linux";
           arch = "x86_64";
         };
-        copyToRoot = [ assets ]
-        ++ lib.optionals cfg.debug ccfg.debugTools;
+        copyToRoot = [ assets ] ++ lib.optionals cfg.debug ccfg.debugTools;
         runAsRoot = ''
           #!${pkgs.runtimeShell}
           cp -r /app/.next/server/pages /app/.next/server/pages-template
@@ -149,7 +155,10 @@ in
         homelab.kubernetes.submodules.instances.homepage = {
           submodule = "workload";
           args = {
-            allowEgress = [ "apiserver" ] ++ lib.sort lib.lessThan (lib.concatMap (entry: entry.egress) entries);
+            allowEgress = [
+              "apiserver"
+            ]
+            ++ lib.sort lib.lessThan (lib.concatMap (entry: entry.egress) entries);
             ingressPort = 3000;
             gateway.subdomain = null;
             ports.web = 3000;
@@ -197,20 +206,25 @@ in
               livenessProbe.httpGet.port = "web";
               readinessProbe.httpGet.port = "web";
               volumeMounts =
-                lib.genAttrs' [
-                  "custom.js"
-                  "custom.css"
-                  "bookmarks.yaml"
-                  "docker.yaml"
-                  "kubernetes.yaml"
-                  "proxmox.yaml"
-                  "services.yaml"
-                  "settings.yaml"
-                  "widgets.yaml"
-                ] (filename: lib.nameValuePair "/app/config/${filename}" {
-                  name = "config";
-                  subPath = filename;
-                })
+                lib.genAttrs'
+                  [
+                    "custom.js"
+                    "custom.css"
+                    "bookmarks.yaml"
+                    "docker.yaml"
+                    "kubernetes.yaml"
+                    "proxmox.yaml"
+                    "services.yaml"
+                    "settings.yaml"
+                    "widgets.yaml"
+                  ]
+                  (
+                    filename:
+                    lib.nameValuePair "/app/config/${filename}" {
+                      name = "config";
+                      subPath = filename;
+                    }
+                  )
                 // {
                   "/app/.next/server/pages".name = "pages";
                   "/app/config/logs".name = "logs";

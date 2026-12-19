@@ -99,9 +99,11 @@
         inputs.homelab-monitoring.nixosModules.grafana-contract
       ];
       options.homelab.cert-manager = {
-        enable = lib.mkEnableOption "cert-manager, its ClusterIssuers and the libdns webhook of their DNS-01 solver" // {
-          default = true;
-        };
+        enable =
+          lib.mkEnableOption "cert-manager, its ClusterIssuers and the libdns webhook of their DNS-01 solver"
+          // {
+            default = true;
+          };
         debug = lib.mkEnableOption "debug mode";
         acme-staging-issuer.webhook-config = lib.mkOption {
           description = "LibDNS webhook configuration for the ACME staging issuer";
