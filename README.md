@@ -30,9 +30,10 @@ for the typed resources and submodules of `homelab.kubernetes`, and
 { inputs, ... }:
 {
   imports = [ inputs.homelab-shared.nixosModules.k3s ];
-  config.homelab.k3s.enable = true;
 }
 ```
+
+Importing a module turns its workload on; `homelab.<name>.enable = false` turns it off.
 
 ## Checks and the dev cluster
 

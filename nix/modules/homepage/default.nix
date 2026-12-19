@@ -93,7 +93,9 @@ in
         inputs.setup-secrets.nixosModules.default
       ];
       options.homelab.homepage = {
-        enable = lib.mkEnableOption "homepage";
+        enable = lib.mkEnableOption "homepage" // {
+          default = true;
+        };
         debug = lib.mkEnableOption "debug mode";
         envByName = lib.mkOption {
           description = "Additional environment options to add to the homepage container";

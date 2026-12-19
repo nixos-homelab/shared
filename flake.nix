@@ -102,7 +102,7 @@
             # The VM tests, under the NixOS test driver (needs KVM): `nix build .#nixosTests.<name>`. They stay out of the
             # checks, so a plain `nix flake check` takes minutes; CI runs both
             # k3s itself on one node
-            legacyPackages.nixosTests.k3s = import ./nix/tests/k3s.nix { inherit features self pkgs; };
+            legacyPackages.nixosTests.k3s = import ./nix/tests/k3s.nix { inherit self pkgs; };
             # That the VM tests evaluate, without building or running them
             checks.nixos-tests = pkgs.writeText "nixos-tests" (
               lib.concatMapStringsSep "\n" (test: builtins.unsafeDiscardOutputDependency test.drvPath) (
@@ -112,14 +112,7 @@
             # The parsers of this flake's workloads on their examples, through the pinned Alloy and Loki
             checks.logs = inputs.homelab-monitoring.lib.logs.check {
               inherit pkgs;
-              modules = [
-                {
-                  homelab = {
-                    cert-manager.enable = true;
-                    k8sss.enable = true;
-                  };
-                }
-              ];
+              modules = features ++ [ self.lib.checks.certManagerFixture ];
             };
             # The LogQL queries of this flake's dashboard panels, through the pinned Loki: k3s' journal on Cluster
             checks.logql = inputs.homelab-monitoring.lib.logs.queries {
@@ -133,13 +126,15 @@
                       inputs.homelab-monitoring.nixosModules.grafana
                       inputs.homelab-monitoring.nixosModules.loki
                       self.lib.checks.fixture
+                      self.lib.checks.certManagerFixture
                       { nixpkgs.hostPlatform = system; }
                       {
                         homelab = {
                           alloy.enable = true;
-                          cert-manager.enable = true;
                           grafana.enable = true;
                           loki.enable = true;
+                          homepage.enable = false;
+                          k8sss.enable = false;
                         };
                       }
                     ];
@@ -165,12 +160,14 @@
                       inputs.homelab-monitoring.nixosModules.alloy
                       inputs.homelab-monitoring.nixosModules.grafana
                       self.lib.checks.fixture
+                      self.lib.checks.certManagerFixture
                       { nixpkgs.hostPlatform = system; }
                       {
                         homelab = {
                           alloy.enable = true;
-                          cert-manager.enable = true;
                           grafana.enable = true;
+                          homepage.enable = false;
+                          k8sss.enable = false;
                         };
                       }
                     ];
@@ -178,16 +175,12 @@
             };
             checks.manifests = self.lib.checks.manifests {
               inherit pkgs;
-              modules = [
+              modules = features ++ [
                 inputs.homelab-monitoring.nixosModules.alloy
+                self.lib.checks.certManagerFixture
                 {
-                  homelab = {
-                    cert-manager.enable = true;
-                    homepage.enable = true;
-                    k8sss.enable = true;
-                    # Evaluates the metrics parts of the modules, off with Alloy
-                    alloy.enable = true;
-                  };
+                  # Evaluates the metrics parts of the modules, off with Alloy
+                  homelab.alloy.enable = true;
                 }
               ];
             };
@@ -210,14 +203,8 @@
                       ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") providers
                       ++ [
                         self.lib.checks.fixture
+                        self.lib.checks.certManagerFixture
                         { nixpkgs.hostPlatform = system; }
-                        {
-                          homelab = {
-                            cert-manager.enable = true;
-                            homepage.enable = true;
-                            k8sss.enable = true;
-                          };
-                        }
                       ];
                   })
                   config
@@ -253,12 +240,13 @@
               let
                 inherit
                   (inputs.nixpkgs.lib.nixosSystem {
-                    modules = features ++ [
+                    modules = [
+                      self.nixosModules.homepage
+                      self.nixosModules.k3s
                       self.lib.checks.fixture
                       { nixpkgs.hostPlatform = system; }
                       {
                         homelab.homepage = {
-                          enable = true;
                           widgets.first = {
                             enable = true;
                             secrets.shared.data.FIRST = "FIRST";

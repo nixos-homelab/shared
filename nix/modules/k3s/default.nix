@@ -139,7 +139,9 @@ in
         inputs.homelab-monitoring.nixosModules.loki-contract
       ];
       options.homelab.k3s = {
-        enable = lib.mkEnableOption "k3s as the runner of the homelab cluster";
+        enable = lib.mkEnableOption "k3s as the runner of the homelab cluster" // {
+          default = true;
+        };
         dataDir = lib.mkOption {
           description = "Location of the k3s data directory";
           type = lib.types.str;

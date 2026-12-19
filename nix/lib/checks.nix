@@ -4,8 +4,8 @@
   lib,
 }:
 {
-  # A machine with this flake's modules set up enough to evaluate and run: the cluster's domain and issuers, a wheel
-  # user for k8sss, k3s. For the checks here and in the other homelab repos
+  # A machine set up enough for the k3s module to evaluate and run, with the cluster's domain and issuer and a wheel
+  # user for k8sss. For the checks here and in the other homelab repos, which import the k3s module with it
   fixture = {
     networking.hostName = "manifests";
     # k8sss makes the SSH keys of wheel users step-ca admins. The private half of this one is gone
@@ -22,21 +22,7 @@
       acmeProvider = "letsencrypt-staging";
       gatewayClassName = "example";
     };
-    homelab.k3s = {
-      enable = true;
-      dataDir = "/var/lib/rancher/k3s";
-    };
-    homelab.cert-manager =
-      let
-        webhook-config = {
-          provider = "inwx";
-          secretName = "dns-credentials";
-        };
-      in
-      {
-        acme-staging-issuer = { inherit webhook-config; };
-        acme-production-issuer = { inherit webhook-config; };
-      };
+    homelab.k3s.dataDir = "/var/lib/rancher/k3s";
   };
   # cert-manager on the fixture, its issuers solving DNS-01 through one libdns provider. For the checks of modules that
   # run cert-manager or make Certificates
@@ -54,7 +40,7 @@
         acme-production-issuer = { inherit webhook-config; };
       };
   };
-  # Checks what a set of NixOS modules sends to the cluster, on top of a cluster with this flake's modules, without running
+  # Checks what a set of NixOS modules sends to the cluster, on top of a k3s cluster on the fixture, without running
   # one: every manifest against the Kubernetes schemas and those of the CRDs it uses, every container against pulling.
   # config, a whole machine's NixOS configuration, takes the place of that cluster and the modules
   manifests =
@@ -63,13 +49,12 @@
       modules ? [ ],
       config ?
         (inputs.nixpkgs.lib.nixosSystem {
-          modules =
-            lib.attrValues self.nixosModules
-            ++ [
-              self.lib.checks.fixture
-              { nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system; }
-            ]
-            ++ modules;
+          modules = [
+            self.nixosModules.k3s
+            self.lib.checks.fixture
+            { nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system; }
+          ]
+          ++ modules;
         }).config,
       name ? "manifests",
     }:

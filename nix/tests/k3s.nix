@@ -1,9 +1,8 @@
-# k3s on one node with k3s' bundled network (the homelab cluster runs networking's Cilium instead): the shared modules
+# k3s on one node with k3s' bundled network (the homelab cluster runs networking's Cilium instead): the k3s module
 # on the checks' fixture, booted under the NixOS test driver. What k3s does on its own, without a CNI module: the
 # bundled metrics-server, pruning manifests a deploy or a boot no longer has, draining at shutdown, importing images
 # once
 {
-  features,
   self,
   pkgs,
 }:
@@ -12,7 +11,10 @@ pkgs.testers.runNixOSTest {
   nodes.node =
     { lib, pkgs, ... }:
     {
-      imports = features ++ [ self.lib.checks.fixture ];
+      imports = [
+        self.nixosModules.k3s
+        self.lib.checks.fixture
+      ];
       networking.hostName = lib.mkForce "node";
       homelab.k3s = {
         bundledNetworking = true;

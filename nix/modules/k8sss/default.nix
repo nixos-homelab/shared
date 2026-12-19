@@ -23,7 +23,9 @@
         inputs.homelab-monitoring.nixosModules.grafana-contract
       ];
       options.homelab.k8sss = {
-        enable = lib.mkEnableOption "k8sss";
+        enable = lib.mkEnableOption "k8sss" // {
+          default = true;
+        };
       };
       config = lib.mkIf config.homelab.k8sss.enable {
         k8sss.enable = true;
