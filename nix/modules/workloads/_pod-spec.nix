@@ -11,7 +11,7 @@ let
 in
 {
   # `ports` and who may reach them
-  imports = [ ./policy.nix ];
+  imports = [ ./_policy.nix ];
   options = {
     submodule.args = {
       container = mkOption {
@@ -51,7 +51,7 @@ in
   config = {
     # Lets `submodules.defaults` single out the submodules that run pods
     _m.features = [ "pod-spec" ];
-    # A definition, not policy.nix's default: kubenix's submodules module defines every option of a submodule that can
+    # A definition, not _policy.nix's default: kubenix's submodules module defines every option of a submodule that can
     # nest instances (`{ }` from their passthru), and any definition displaces a default
     policySelector."app.kubernetes.io/name" = name;
     podTemplate = {

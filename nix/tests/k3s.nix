@@ -3,16 +3,16 @@
 # bundled metrics-server, pruning manifests a deploy or a boot no longer has, draining at shutdown, importing images
 # once
 {
+  features,
   self,
   pkgs,
-  lib,
 }:
 pkgs.testers.runNixOSTest {
   name = "k3s";
   nodes.node =
     { lib, pkgs, ... }:
     {
-      imports = lib.attrValues self.nixosModules ++ [ self.lib.checks.fixture ];
+      imports = features ++ [ self.lib.checks.fixture ];
       networking.hostName = lib.mkForce "node";
       homelab.k3s = {
         bundledNetworking = true;

@@ -1,275 +1,279 @@
-{ self, inputs, ... }:
-{
-  pkgs,
-  lib,
-  config,
-  ...
-}:
+{ config, inputs, self, ... }:
 let
-  ccfg = config.homelab.cluster;
-  cfg = config.homelab.homepage;
-  kubelib = inputs.kube-generators.lib { inherit pkgs; };
-  named = lib.filter ({ value, ... }: value.enable) (
-    lib.concatLists (
-      lib.mapAttrsToList (
-        section: lib.mapAttrsToList (name: value: lib.nameValuePair "services.${section}.${name}" value)
-      ) cfg.services
-    )
-    ++ lib.mapAttrsToList (name: lib.nameValuePair "widgets.${name}") cfg.widgets
-  );
-  entries = map ({ value, ... }: value) named;
-  secrets = lib.sortOn ({ name, ... }: name) (lib.concatMap (entry: lib.attrsToList entry.secrets) entries);
-  secretOwners = lib.zipAttrs (map ({ name, value }: lib.mapAttrs (_: _: name) value.secrets) named);
-  # Attribute names can't carry the store path's string context
-  backgroundAsset = "background.${builtins.unsafeDiscardStringContext (lib.last (lib.splitString "." "${cfg.backgroundImage}"))}";
-  assets = pkgs.stdenvNoCC.mkDerivation {
-    name = "assets";
-    phases = [ "installPhase" ];
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out/app/public/assets"
-      ${lib.join "\n" (
-        lib.mapAttrsToList (
-          dest: src: "cp ${src} $out/app/public/assets/${lib.escapeShellArg dest}"
-        ) cfg.assets
-      )}
-      runHook postInstall
-    '';
-  };
-  image = pkgs.dockerTools.buildImage {
-    name = "cluster.local/homepage";
-    fromImage = pkgs.dockerTools.pullImage {
-      imageName = "ghcr.io/gethomepage/homepage";
-      imageDigest = "sha256:baffd41118d17202632c4c86d07bed10bd853115630dcbbe4907442742a594b8";
-      sha256 = "sha256-VRkoBsahzKSNPdiBszWGeNq8ayfe6NEeuzFf9Fqgnbc=";
-      os = "linux";
-      arch = "x86_64";
-    };
-    copyToRoot = [ assets ]
-    ++ lib.optionals cfg.debug ccfg.debugTools;
-    runAsRoot = ''
-      #!${pkgs.runtimeShell}
-      cp -r /app/.next/server/pages /app/.next/server/pages-template
-    '';
-    config.WorkingDir = "/app";
-    config.Entrypoint = [
-      # The base image's /bin/sh, so the layer carries no bash and glibc
-      "${pkgs.writeScript "setup-pages" ''
-        #!/bin/sh
-        cp -r /app/.next/server/pages-template/. /app/.next/server/pages/.
-        exec "$@"
-      ''}"
-    ];
-    config.Cmd = [
-      "node"
-      "server.js"
-    ];
-  };
-  toSortedList =
-    attrs:
-    map
-      (
-        elem:
-        lib.removeAttrs elem [
-          "enable"
-          "sort"
-        ]
-      )
-      (
-        lib.sortOn ({ name, value }: value.sort) (
-          lib.filter ({ name, value }: value.enable) (lib.attrsToList attrs)
-        )
-      );
+  inherit (config.homelab.features) cluster homepage-contract;
 in
 {
-  # https://github.com/hercules-ci/flake-parts/pull/251
-  key = "${toString __curPos.file}#modules.nixos.homepage";
-  options.homelab.homepage = {
-    enable = lib.mkEnableOption "homepage";
-    debug = lib.mkEnableOption "debug mode";
-    envByName = lib.mkOption {
-      description = "Additional environment options to add to the homepage container";
-      type = lib.types.attrsOf lib.types.anything;
-      default = { };
-    };
-    backgroundImage = lib.mkOption {
-      description = "Background image";
-      type = lib.types.path;
-      # "Stars over the Dunes and Mount Herard" by NPS/Patrick Myers, public domain:
-      # https://commons.wikimedia.org/wiki/File:Stars_over_the_Dunes_and_Mount_Herard_(52548424900).jpg
-      default = ./background.jpg;
-      defaultText = lib.literalExpression "./background.jpg";
-    };
-    assets = lib.mkOption {
-      description = "Assets to embed in the homepage image, <EMBEDDED-NAME> -> <PATH>";
-      type = lib.types.attrsOf lib.types.path;
-      default = { };
-    };
-  };
-  imports = [
-    self.nixosModules.cluster
-    self.nixosModules.homepage-contract
-    inputs.setup-secrets.nixosModules.default
-  ];
-  config = lib.mkIf cfg.enable {
-    assertions = lib.mapAttrsToList (secret: owners: {
-      assertion = lib.length owners == 1;
-      message = "homelab.homepage.${lib.concatStringsSep " and homelab.homepage." owners} declare the secret ${secret}; it is one Secret in the namespace homepage, so one entry declares it";
-    }) secretOwners;
-    homelab.homepage.providedBy = [ "homepage" ];
-    homelab.homepage.envFrom = map ({ name, ... }: { secretRef.name = name; }) secrets;
-    setup-secrets.destinations = map (
-      { name, value }:
-      self.lib.setup-secrets.kubeSecretDestination pkgs {
-        logPrefix = "Homepage (${value.label})";
-        namespace = "homepage";
-        inherit name;
-        inherit (value) data;
-      }
-    ) secrets;
-    homelab.homepage.assets.${backgroundAsset} = cfg.backgroundImage;
-    # The CPU, memory and network of the node, read by homepage from inside its own pod (systeminformation), not
-    # through the metrics API
-    homelab.homepage.widgets.resources = {
-      enable = lib.mkDefault true;
-      settings = lib.mkDefault {
-        backend = "resources";
-        expanded = true;
-        cpu = true;
-        memory = true;
-        network = "default";
+  homelab.features.homepage =
+    {
+      pkgs,
+      lib,
+      config,
+      ...
+    }:
+    let
+      ccfg = config.homelab.cluster;
+      cfg = config.homelab.homepage;
+      kubelib = inputs.kube-generators.lib { inherit pkgs; };
+      named = lib.filter ({ value, ... }: value.enable) (
+        lib.concatLists (
+          lib.mapAttrsToList (
+            section: lib.mapAttrsToList (name: value: lib.nameValuePair "services.${section}.${name}" value)
+          ) cfg.services
+        )
+        ++ lib.mapAttrsToList (name: lib.nameValuePair "widgets.${name}") cfg.widgets
+      );
+      entries = map ({ value, ... }: value) named;
+      secrets = lib.sortOn ({ name, ... }: name) (lib.concatMap (entry: lib.attrsToList entry.secrets) entries);
+      secretOwners = lib.zipAttrs (map ({ name, value }: lib.mapAttrs (_: _: name) value.secrets) named);
+      # Attribute names can't carry the store path's string context
+      backgroundAsset = "background.${builtins.unsafeDiscardStringContext (lib.last (lib.splitString "." "${cfg.backgroundImage}"))}";
+      assets = pkgs.stdenvNoCC.mkDerivation {
+        name = "assets";
+        phases = [ "installPhase" ];
+        installPhase = ''
+          runHook preInstall
+          mkdir -p "$out/app/public/assets"
+          ${lib.join "\n" (
+            lib.mapAttrsToList (
+              dest: src: "cp ${src} $out/app/public/assets/${lib.escapeShellArg dest}"
+            ) cfg.assets
+          )}
+          runHook postInstall
+        '';
       };
-    };
-    homelab.cluster.images = [ image ];
-    homelab.kubernetes.submodules.instances.homepage = {
-      submodule = "workload";
-      args = {
-        allowEgress = [ "apiserver" ] ++ lib.sort lib.lessThan (lib.concatMap (entry: entry.egress) entries);
-        ingressPort = 3000;
-        gateway.subdomain = null;
-        ports.web = 3000;
-        container = {
-          image = "${image.buildArgs.name}:${image.imageTag}";
-          imagePullPolicy = "Never";
-          # Make all referenced env vars optional. Homepage can handle some values not being present
-          env =
-            (lib.mapAttrs (
-              _name: spec:
-              if lib.isAttrs spec && spec ? valueFrom then
-                (
-                  if spec.valueFrom ? configMapKeyRef then
-                    lib.recursiveUpdate spec { valueFrom.configMapKeyRef.optional = true; }
-                  else
+      image = pkgs.dockerTools.buildImage {
+        name = "cluster.local/homepage";
+        fromImage = pkgs.dockerTools.pullImage {
+          imageName = "ghcr.io/gethomepage/homepage";
+          imageDigest = "sha256:baffd41118d17202632c4c86d07bed10bd853115630dcbbe4907442742a594b8";
+          sha256 = "sha256-VRkoBsahzKSNPdiBszWGeNq8ayfe6NEeuzFf9Fqgnbc=";
+          os = "linux";
+          arch = "x86_64";
+        };
+        copyToRoot = [ assets ]
+        ++ lib.optionals cfg.debug ccfg.debugTools;
+        runAsRoot = ''
+          #!${pkgs.runtimeShell}
+          cp -r /app/.next/server/pages /app/.next/server/pages-template
+        '';
+        config.WorkingDir = "/app";
+        config.Entrypoint = [
+          # The base image's /bin/sh, so the layer carries no bash and glibc
+          "${pkgs.writeScript "setup-pages" ''
+            #!/bin/sh
+            cp -r /app/.next/server/pages-template/. /app/.next/server/pages/.
+            exec "$@"
+          ''}"
+        ];
+        config.Cmd = [
+          "node"
+          "server.js"
+        ];
+      };
+      toSortedList =
+        attrs:
+        map
+          (
+            elem:
+            lib.removeAttrs elem [
+              "enable"
+              "sort"
+            ]
+          )
+          (
+            lib.sortOn ({ name, value }: value.sort) (
+              lib.filter ({ name, value }: value.enable) (lib.attrsToList attrs)
+            )
+          );
+    in
+    {
+      imports = [
+        cluster
+        homepage-contract
+        inputs.setup-secrets.nixosModules.default
+      ];
+      options.homelab.homepage = {
+        enable = lib.mkEnableOption "homepage";
+        debug = lib.mkEnableOption "debug mode";
+        envByName = lib.mkOption {
+          description = "Additional environment options to add to the homepage container";
+          type = lib.types.attrsOf lib.types.anything;
+          default = { };
+        };
+        backgroundImage = lib.mkOption {
+          description = "Background image";
+          type = lib.types.path;
+          # "Stars over the Dunes and Mount Herard" by NPS/Patrick Myers, public domain:
+          # https://commons.wikimedia.org/wiki/File:Stars_over_the_Dunes_and_Mount_Herard_(52548424900).jpg
+          default = ./background.jpg;
+          defaultText = lib.literalExpression "./background.jpg";
+        };
+        assets = lib.mkOption {
+          description = "Assets to embed in the homepage image, <EMBEDDED-NAME> -> <PATH>";
+          type = lib.types.attrsOf lib.types.path;
+          default = { };
+        };
+      };
+      config = lib.mkIf cfg.enable {
+        assertions = lib.mapAttrsToList (secret: owners: {
+          assertion = lib.length owners == 1;
+          message = "homelab.homepage.${lib.concatStringsSep " and homelab.homepage." owners} declare the secret ${secret}; it is one Secret in the namespace homepage, so one entry declares it";
+        }) secretOwners;
+        homelab.homepage.providedBy = [ "homepage" ];
+        homelab.homepage.envFrom = map ({ name, ... }: { secretRef.name = name; }) secrets;
+        setup-secrets.destinations = map (
+          { name, value }:
+          self.lib.setup-secrets.kubeSecretDestination pkgs {
+            logPrefix = "Homepage (${value.label})";
+            namespace = "homepage";
+            inherit name;
+            inherit (value) data;
+          }
+        ) secrets;
+        homelab.homepage.assets.${backgroundAsset} = cfg.backgroundImage;
+        # The CPU, memory and network of the node, read by homepage from inside its own pod (systeminformation), not
+        # through the metrics API
+        homelab.homepage.widgets.resources = {
+          enable = lib.mkDefault true;
+          settings = lib.mkDefault {
+            backend = "resources";
+            expanded = true;
+            cpu = true;
+            memory = true;
+            network = "default";
+          };
+        };
+        homelab.cluster.images = [ image ];
+        homelab.kubernetes.submodules.instances.homepage = {
+          submodule = "workload";
+          args = {
+            allowEgress = [ "apiserver" ] ++ lib.sort lib.lessThan (lib.concatMap (entry: entry.egress) entries);
+            ingressPort = 3000;
+            gateway.subdomain = null;
+            ports.web = 3000;
+            container = {
+              image = "${image.buildArgs.name}:${image.imageTag}";
+              imagePullPolicy = "Never";
+              # Make all referenced env vars optional. Homepage can handle some values not being present
+              env =
+                (lib.mapAttrs (
+                  _name: spec:
+                  if lib.isAttrs spec && spec ? valueFrom then
                     (
-                      if spec.valueFrom ? secretKeyRef then
-                        lib.recursiveUpdate spec { valueFrom.secretKeyRef.optional = true; }
+                      if spec.valueFrom ? configMapKeyRef then
+                        lib.recursiveUpdate spec { valueFrom.configMapKeyRef.optional = true; }
                       else
-                        spec
+                        (
+                          if spec.valueFrom ? secretKeyRef then
+                            lib.recursiveUpdate spec { valueFrom.secretKeyRef.optional = true; }
+                          else
+                            spec
+                        )
                     )
-                )
-              else if lib.isAttrs spec then
-                spec
-              else
-                { value = spec; }
-            ) cfg.envByName)
-            // {
-              HOMEPAGE_ALLOWED_HOSTS.value = config.homelab.workloads.domain;
-              PUID.value = "1000";
-              PGID.value = "1000";
-            };
-          envFrom = map (
-            spec:
-            if lib.isAttrs spec then
-              (
-                if spec ? configMapRef then
-                  lib.recursiveUpdate spec { configMapRef.optional = true; }
-                else
-                  (if spec ? secretRef then lib.recursiveUpdate spec { secretRef.optional = true; } else spec)
-              )
-            else
-              spec
-          ) (lib.sortOn builtins.toJSON cfg.envFrom);
-          livenessProbe.httpGet.port = "web";
-          readinessProbe.httpGet.port = "web";
-          volumeMounts =
-            lib.genAttrs' [
-              "custom.js"
-              "custom.css"
-              "bookmarks.yaml"
-              "docker.yaml"
-              "kubernetes.yaml"
-              "proxmox.yaml"
-              "services.yaml"
-              "settings.yaml"
-              "widgets.yaml"
-            ] (filename: lib.nameValuePair "/app/config/${filename}" {
-              name = "config";
-              subPath = filename;
-            })
-            // {
-              "/app/.next/server/pages".name = "pages";
-              "/app/config/logs".name = "logs";
-            };
-        };
-      };
-      # In the manifest with the namespace, as `homepage-static` came before it (see cert-manager)
-      config.kubernetes.objects = kubelib.fromYAML (builtins.readFile ./homepage.yaml);
-      config.kubernetes.resources = {
-        configMaps.homepage.data = {
-          "kubernetes.yaml" = builtins.toJSON { mode = "cluster"; };
-          "bookmarks.yaml" = builtins.toJSON (
-            lib.mapAttrsToList (category: contents: {
-              "${category}" = map ({ name, value }: { "${name}" = [ value ]; }) (toSortedList contents);
-            }) cfg.bookmarks
-          );
-          "services.yaml" = builtins.toJSON (
-            lib.mapAttrsToList (category: contents: {
-              "${category}" = map ({ name, value }: {
-                ${name} = lib.removeAttrs value [
-                  "egress"
-                  "secrets"
-                ];
-              }) (toSortedList contents);
-            }) cfg.services
-          );
-          "widgets.yaml" = builtins.toJSON (
-            map (
-              { name, value }:
-              {
-                ${name} = value.settings;
-              }
-            ) (toSortedList cfg.widgets)
-          );
-          "docker.yaml" = "";
-          "settings.yaml" = builtins.toJSON {
-            disableUpdateCheck = true;
-            background = "/assets/${backgroundAsset}";
-            cardBlur = "xs";
-            # The module repos declare the sections, so with none of them there are none
-            layout = map (
-              { name, value }:
-              {
-                ${name} =
-                  if value ? layout then
-                    (lib.removeAttrs value.layout [ "additionalSettings" ]) // value.layout.additionalSettings or { }
+                  else if lib.isAttrs spec then
+                    spec
                   else
-                    { };
-              }
-            ) (toSortedList (cfg.sections or { }));
+                    { value = spec; }
+                ) cfg.envByName)
+                // {
+                  HOMEPAGE_ALLOWED_HOSTS.value = config.homelab.workloads.domain;
+                  PUID.value = "1000";
+                  PGID.value = "1000";
+                };
+              envFrom = map (
+                spec:
+                if lib.isAttrs spec then
+                  (
+                    if spec ? configMapRef then
+                      lib.recursiveUpdate spec { configMapRef.optional = true; }
+                    else
+                      (if spec ? secretRef then lib.recursiveUpdate spec { secretRef.optional = true; } else spec)
+                  )
+                else
+                  spec
+              ) (lib.sortOn builtins.toJSON cfg.envFrom);
+              livenessProbe.httpGet.port = "web";
+              readinessProbe.httpGet.port = "web";
+              volumeMounts =
+                lib.genAttrs' [
+                  "custom.js"
+                  "custom.css"
+                  "bookmarks.yaml"
+                  "docker.yaml"
+                  "kubernetes.yaml"
+                  "proxmox.yaml"
+                  "services.yaml"
+                  "settings.yaml"
+                  "widgets.yaml"
+                ] (filename: lib.nameValuePair "/app/config/${filename}" {
+                  name = "config";
+                  subPath = filename;
+                })
+                // {
+                  "/app/.next/server/pages".name = "pages";
+                  "/app/config/logs".name = "logs";
+                };
+            };
           };
-          "proxmox.yaml" = "";
-          "custom.css" = "";
-          "custom.js" = "";
-        };
-        deployments.homepage.spec.template.spec = {
-          serviceAccountName = "homepage";
-          volumes = {
-            config.configMap.name = "homepage";
-            logs.emptyDir = { };
-            pages.emptyDir = { };
+          # In the manifest with the namespace, as `homepage-static` came before it (see cert-manager)
+          config.kubernetes.objects = kubelib.fromYAML (builtins.readFile ./homepage.yaml);
+          config.kubernetes.resources = {
+            configMaps.homepage.data = {
+              "kubernetes.yaml" = builtins.toJSON { mode = "cluster"; };
+              "bookmarks.yaml" = builtins.toJSON (
+                lib.mapAttrsToList (category: contents: {
+                  "${category}" = map ({ name, value }: { "${name}" = [ value ]; }) (toSortedList contents);
+                }) cfg.bookmarks
+              );
+              "services.yaml" = builtins.toJSON (
+                lib.mapAttrsToList (category: contents: {
+                  "${category}" = map ({ name, value }: {
+                    ${name} = lib.removeAttrs value [
+                      "egress"
+                      "secrets"
+                    ];
+                  }) (toSortedList contents);
+                }) cfg.services
+              );
+              "widgets.yaml" = builtins.toJSON (
+                map (
+                  { name, value }:
+                  {
+                    ${name} = value.settings;
+                  }
+                ) (toSortedList cfg.widgets)
+              );
+              "docker.yaml" = "";
+              "settings.yaml" = builtins.toJSON {
+                disableUpdateCheck = true;
+                background = "/assets/${backgroundAsset}";
+                cardBlur = "xs";
+                # The module repos declare the sections, so with none of them there are none
+                layout = map (
+                  { name, value }:
+                  {
+                    ${name} =
+                      if value ? layout then
+                        (lib.removeAttrs value.layout [ "additionalSettings" ]) // value.layout.additionalSettings or { }
+                      else
+                        { };
+                  }
+                ) (toSortedList (cfg.sections or { }));
+              };
+              "proxmox.yaml" = "";
+              "custom.css" = "";
+              "custom.js" = "";
+            };
+            deployments.homepage.spec.template.spec = {
+              serviceAccountName = "homepage";
+              volumes = {
+                config.configMap.name = "homepage";
+                logs.emptyDir = { };
+                pages.emptyDir = { };
+              };
+            };
           };
         };
       };
     };
-  };
 }

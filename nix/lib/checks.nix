@@ -38,6 +38,22 @@
         acme-production-issuer = { inherit webhook-config; };
       };
   };
+  # cert-manager on the fixture, its issuers solving DNS-01 through one libdns provider. For the checks of modules that
+  # run cert-manager or make Certificates
+  certManagerFixture = {
+    imports = [ self.nixosModules.cert-manager ];
+    homelab.cert-manager =
+      let
+        webhook-config = {
+          provider = "inwx";
+          secretName = "dns-credentials";
+        };
+      in
+      {
+        acme-staging-issuer = { inherit webhook-config; };
+        acme-production-issuer = { inherit webhook-config; };
+      };
+  };
   # Checks what a set of NixOS modules sends to the cluster, on top of a cluster with this flake's modules, without running
   # one: every manifest against the Kubernetes schemas and those of the CRDs it uses, every container against pulling.
   # config, a whole machine's NixOS configuration, takes the place of that cluster and the modules

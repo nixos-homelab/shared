@@ -1,7 +1,7 @@
-# A DaemonSet named after the instance, running the pod of `pod-spec.nix` on every node.
+# A DaemonSet named after the instance, running the pod of `_pod-spec.nix` on every node.
 { config, name, ... }:
 {
-  imports = [ ./controller.nix ];
+  imports = [ ./_controller.nix ];
   config = {
     submodule.name = "daemonset";
     kubernetes.resources.daemonSets.${name} = {

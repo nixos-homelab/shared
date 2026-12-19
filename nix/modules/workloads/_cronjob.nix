@@ -1,4 +1,4 @@
-# A CronJob named after the instance, running the pod of `pod-spec.nix` on `schedule`; the pod is not restarted
+# A CronJob named after the instance, running the pod of `_pod-spec.nix` on `schedule`; the pod is not restarted
 # unless the instance sets `restartPolicy`.
 {
   config,
@@ -8,7 +8,7 @@
   ...
 }:
 {
-  imports = [ ./controller.nix ];
+  imports = [ ./_controller.nix ];
   options.submodule.args.schedule = lib.mkOption {
     description = "When the job runs, in cron notation.";
     type = lib.types.str;

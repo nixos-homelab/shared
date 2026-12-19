@@ -11,7 +11,7 @@
     kubenix.modules.submodule
     kubenix.modules.k8s
     kubenix.modules.submodules
-    ./namespace.nix
+    ./_namespace.nix
   ];
   config = {
     submodule.name = "manifest";

@@ -17,8 +17,8 @@ in
   imports = [
     kubenix.modules.submodule
     kubenix.modules.k8s
-    ./namespace.nix
-    ./pod-spec.nix
+    ./_namespace.nix
+    ./_pod-spec.nix
   ];
   options.submodule.args = {
     script = lib.mkOption {

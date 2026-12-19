@@ -13,8 +13,8 @@
   imports = [
     kubenix.modules.submodule
     kubenix.modules.k8s
-    ./namespace.nix
-    ./policy.nix
+    ./_namespace.nix
+    ./_policy.nix
   ];
   options.submodule.args.selector = lib.mkOption {
     description = "Labels of the pods, in the namespace of the instance";

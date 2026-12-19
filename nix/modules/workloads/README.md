@@ -113,7 +113,7 @@ ports = {
 ```
 
 The workload holds no network policies of its own, only this intent
-(`policy.nix`). The module of the CNI turns it into policies for every
+(`_policy.nix`). The module of the CNI turns it into policies for every
 instance with the feature `pod-policy` through `submodules.defaults`, as
 [networking's
 cilium](https://github.com/nixos-homelab/networking/blob/main/nix/modules/cilium/README.md)
@@ -135,7 +135,7 @@ homelab.kubernetes.submodules.instances.unifi.config.kubernetes.resources = {
 };
 ```
 
-`pod-spec.nix` holds the main container and the pod security context for
+`_pod-spec.nix` holds the main container and the pod security context for
 every submodule that runs pods; `submodules.defaults` with
 `features = [ "pod-spec" ]` reaches all of them.
 

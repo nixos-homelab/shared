@@ -1,5 +1,5 @@
 # A long-running workload: Namespace, Deployment, and depending on the args a PersistentVolumeClaim, a Service and a
-# Gateway with its HTTPRoutes. Everything lands in the namespace of the instance (`namespace.nix`); change any object through
+# Gateway with its HTTPRoutes. Everything lands in the namespace of the instance (`_namespace.nix`); change any object through
 # the instance's `config`.
 {
   config,
@@ -19,8 +19,8 @@ in
     kubenix.modules.submodule
     kubenix.modules.k8s
     kubenix.modules.submodules
-    ./namespace.nix
-    ./pod-spec.nix
+    ./_namespace.nix
+    ./_pod-spec.nix
   ];
   options.submodule.args = {
     dataPath = mkOption {

@@ -15,7 +15,7 @@ in
   imports = [
     kubenix.modules.submodule
     kubenix.modules.k8s
-    ./namespace.nix
+    ./_namespace.nix
   ];
   options.submodule.args.ports = lib.mkOption {
     description = "Ports by name: a port number, or the fields of a kubenix ServicePort (`port`, `targetPort`, `protocol`, ...).";

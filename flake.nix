@@ -4,6 +4,7 @@
     systems.url = "github:nix-systems/default-linux";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    import-tree.url = "github:denful/import-tree";
     kubenix = {
       url = "github:hall/kubenix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -33,6 +34,7 @@
       inputs.kube-generators.follows = "kube-generators";
       inputs.docs.follows = "docs";
       inputs.homelab-shared.follows = "";
+      inputs.import-tree.follows = "import-tree";
     };
     docs = {
       url = "github:andsens/nix-docs";
@@ -50,20 +52,23 @@
     }@inputs:
     flake-parts.lib.mkFlake { inherit inputs; } (
       {
-        flake-parts-lib,
+        config,
         self,
         inputs,
         lib,
         ...
       }:
       let
-        inherit (flake-parts-lib) importApply;
+        features = lib.attrValues config.homelab.features;
       in
       {
+        imports = [
+          ./nix/features.nix
+          (inputs.import-tree ./nix/modules)
+        ];
         systems = import systems;
         flake = {
           lib = {
-            importsApply = map (path: importApply path { inherit self inputs; });
             checks = import ./nix/lib/checks.nix { inherit self inputs lib; };
             crd2types = import ./nix/lib/crd2types.nix { inherit lib; };
             crds = import ./nix/lib/crds.nix { inherit self inputs lib; };
@@ -74,15 +79,6 @@
             k8s = import ./nix/lib/k8s.nix { inherit lib; };
             pins = import ./nix/lib/pins.nix { inherit lib; };
             setup-secrets = import ./nix/lib/setup-secrets.nix { inherit lib; };
-          };
-          nixosModules = {
-            cert-manager = importApply ./nix/modules/cert-manager { inherit self inputs; };
-            cluster = importApply ./nix/modules/cluster { inherit self inputs; };
-            homepage = importApply ./nix/modules/homepage { inherit self inputs; };
-            homepage-contract = importApply ./nix/modules/homepage/contract.nix { inherit self inputs; };
-            k3s = importApply ./nix/modules/k3s { inherit self inputs; };
-            k8sss = importApply ./nix/modules/k8sss { inherit self inputs; };
-            workloads = importApply ./nix/modules/workloads { inherit self inputs; };
           };
         };
         perSystem =
@@ -106,7 +102,7 @@
             # The VM tests, under the NixOS test driver (needs KVM): `nix build .#nixosTests.<name>`. They stay out of the
             # checks, so a plain `nix flake check` takes minutes; CI runs both
             # k3s itself on one node
-            legacyPackages.nixosTests.k3s = import ./nix/tests/k3s.nix { inherit self pkgs lib; };
+            legacyPackages.nixosTests.k3s = import ./nix/tests/k3s.nix { inherit features self pkgs; };
             # That the VM tests evaluate, without building or running them
             checks.nixos-tests = pkgs.writeText "nixos-tests" (
               lib.concatMapStringsSep "\n" (test: builtins.unsafeDiscardOutputDependency test.drvPath) (
@@ -131,9 +127,11 @@
               config =
                 (inputs.nixpkgs.lib.nixosSystem {
                   modules =
-                    lib.attrValues self.nixosModules
-                    ++ lib.attrValues inputs.homelab-monitoring.nixosModules
+                    features
                     ++ [
+                      inputs.homelab-monitoring.nixosModules.alloy
+                      inputs.homelab-monitoring.nixosModules.grafana
+                      inputs.homelab-monitoring.nixosModules.loki
                       self.lib.checks.fixture
                       { nixpkgs.hostPlatform = system; }
                       {
@@ -162,9 +160,10 @@
               config =
                 (inputs.nixpkgs.lib.nixosSystem {
                   modules =
-                    lib.attrValues self.nixosModules
-                    ++ lib.attrValues inputs.homelab-monitoring.nixosModules
+                    features
                     ++ [
+                      inputs.homelab-monitoring.nixosModules.alloy
+                      inputs.homelab-monitoring.nixosModules.grafana
                       self.lib.checks.fixture
                       { nixpkgs.hostPlatform = system; }
                       {
@@ -207,7 +206,7 @@
                 inherit
                   (inputs.nixpkgs.lib.nixosSystem {
                     modules =
-                      lib.attrValues self.nixosModules
+                      features
                       ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") providers
                       ++ [
                         self.lib.checks.fixture
@@ -254,7 +253,7 @@
               let
                 inherit
                   (inputs.nixpkgs.lib.nixosSystem {
-                    modules = lib.attrValues self.nixosModules ++ [
+                    modules = features ++ [
                       self.lib.checks.fixture
                       { nixpkgs.hostPlatform = system; }
                       {
@@ -297,7 +296,7 @@
               };
               options-docs = inputs.docs.lib.docs.options {
                 inherit pkgs;
-                modules = lib.attrValues self.nixosModules;
+                modules = features;
                 repoPath = toString self;
                 repoLinkPrefix = "https://github.com/nixos-homelab/shared/blob/main";
                 prefixGroups = {
