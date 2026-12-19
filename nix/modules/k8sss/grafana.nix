@@ -9,15 +9,20 @@ let
   j = ''namespace="k8sss"'';
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.grafana ];
+  imports = [
+    inputs.homelab-monitoring.nixosModules.alloy-contract
+    inputs.homelab-monitoring.nixosModules.grafana-contract
+  ];
   options.homelab.k8sss.grafana.enable = lib.mkOption {
     description = "Whether the Workload dashboard has step-ca's rows.";
     type = lib.types.bool;
     default =
-      cfg.enable && cfg.metrics.enable && config.homelab.alloy.enable && config.homelab.grafana.enable;
+      config.homelab.k8sss.enable
+      && config.homelab.k8sss.metrics.enable
+      && config.homelab.alloy.present
+      && config.homelab.grafana.present;
     defaultText = lib.literalExpression ''
-      config.homelab.k8sss.enable && config.homelab.k8sss.metrics.enable && config.homelab.alloy.enable
-      && config.homelab.grafana.enable
+      config.homelab.k8sss.enable && config.homelab.k8sss.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.present
     '';
   };
   config = lib.mkMerge [

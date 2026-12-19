@@ -9,7 +9,7 @@ let
   };
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.alloy ];
+  imports = [ inputs.homelab-monitoring.nixosModules.alloy-contract ];
   config.homelab.alloy.logs.pods = lib.mkIf config.homelab.cert-manager.enable {
     cert-manager-controller = klog "cert-manager-controller" // {
       examples = [

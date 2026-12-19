@@ -23,7 +23,7 @@
       inputs.flake-parts.follows = "flake-parts";
     };
     kube-generators.url = "github:farcaller/nix-kube-generators";
-    # Alloy's module, for the `homelab.alloy.monitors` of the components here
+    # The contracts of Alloy, Grafana and Loki, for what the components here write into them, and the providers for the checks
     homelab-monitoring = {
       url = "github:nixos-homelab/monitoring";
       inputs.systems.follows = "systems";
@@ -179,6 +179,7 @@
             checks.manifests = self.lib.checks.manifests {
               inherit pkgs;
               modules = [
+                inputs.homelab-monitoring.nixosModules.alloy
                 {
                   homelab = {
                     cert-manager.enable = true;

@@ -7,7 +7,7 @@
   ...
 }:
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.alloy ];
+  imports = [ inputs.homelab-monitoring.nixosModules.alloy-contract ];
   config = lib.mkIf config.homelab.k3s.enable {
     homelab.alloy.logs = {
       journal.k3s = {

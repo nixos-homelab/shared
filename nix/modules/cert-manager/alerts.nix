@@ -20,15 +20,19 @@ let
     };
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.grafana ];
+  imports = [
+    inputs.homelab-monitoring.nixosModules.alloy-contract
+    inputs.homelab-monitoring.nixosModules.grafana-contract
+  ];
   options.homelab.cert-manager.alerts.enable = lib.mkOption {
     description = "Whether Grafana alerts on certificates close to expiring and certificates or issuers not ready.";
     type = lib.types.bool;
     default =
-      cfg.metrics.enable && config.homelab.alloy.enable && config.homelab.grafana.alerting.enable;
+      config.homelab.cert-manager.metrics.enable
+      && config.homelab.alloy.present
+      && config.homelab.grafana.alerting.enable;
     defaultText = lib.literalExpression ''
-      config.homelab.cert-manager.metrics.enable && config.homelab.alloy.enable
-      && config.homelab.grafana.alerting.enable
+      config.homelab.cert-manager.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.alerting.enable
     '';
   };
   config = lib.mkIf cfg.alerts.enable {

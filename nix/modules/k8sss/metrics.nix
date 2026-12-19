@@ -6,15 +6,15 @@ let
   cfg = config.homelab.k8sss;
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.alloy ];
+  imports = [ inputs.homelab-monitoring.nixosModules.alloy-contract ];
   options.homelab.k8sss.metrics.enable = lib.mkOption {
     description = "Whether Alloy scrapes step-ca's metrics, and step-ca serves them.";
     type = lib.types.bool;
-    default = config.homelab.alloy.enable;
-    defaultText = lib.literalExpression "config.homelab.alloy.enable";
+    default = config.homelab.alloy.present;
+    defaultText = lib.literalExpression "config.homelab.alloy.present";
   };
   config = lib.mkIf (cfg.enable && cfg.metrics.enable) {
-    k8sss.metricsPort = lib.mkIf config.homelab.alloy.enable 9001;
+    k8sss.metricsPort = lib.mkIf config.homelab.alloy.present 9001;
     homelab.alloy.monitors.k8sss = {
       podPort = 9001;
       # k8sss writes its objects straight to services.k3s.manifests: no instance to put the policy in

@@ -5,12 +5,12 @@ let
   cfg = config.homelab.k3s;
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.alloy ];
+  imports = [ inputs.homelab-monitoring.nixosModules.alloy-contract ];
   options.homelab.k3s.metrics.enable = lib.mkOption {
     description = "Whether Alloy scrapes the metrics of the CoreDNS k3s runs.";
     type = lib.types.bool;
-    default = config.homelab.alloy.enable;
-    defaultText = lib.literalExpression "config.homelab.alloy.enable";
+    default = config.homelab.alloy.present;
+    defaultText = lib.literalExpression "config.homelab.alloy.present";
   };
   config = lib.mkIf (cfg.enable && cfg.metrics.enable) {
     homelab.alloy.monitors.coredns = {

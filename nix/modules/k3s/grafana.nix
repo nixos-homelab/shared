@@ -18,18 +18,21 @@ let
   ];
 in
 {
-  imports = [ inputs.homelab-monitoring.nixosModules.grafana ];
+  imports = [
+    inputs.homelab-monitoring.nixosModules.alloy-contract
+    inputs.homelab-monitoring.nixosModules.grafana-contract
+    inputs.homelab-monitoring.nixosModules.loki-contract
+  ];
   options.homelab.k3s.grafana.enable = lib.mkOption {
-    description = "Whether the Cluster dashboard has CoreDNS's panels, and k3s' journal while `homelab.loki.grafana.enable` is on.";
+    description = "Whether the Cluster dashboard has CoreDNS's panels, and k3s' journal while Loki is present and Alloy ships the logs.";
     type = lib.types.bool;
     default =
       config.homelab.k3s.enable
       && config.homelab.k3s.metrics.enable
-      && config.homelab.alloy.enable
-      && config.homelab.grafana.enable;
+      && config.homelab.alloy.present
+      && config.homelab.grafana.present;
     defaultText = lib.literalExpression ''
-      config.homelab.k3s.enable && config.homelab.k3s.metrics.enable && config.homelab.alloy.enable
-      && config.homelab.grafana.enable
+      config.homelab.k3s.enable && config.homelab.k3s.metrics.enable && config.homelab.alloy.present && config.homelab.grafana.present
     '';
   };
   config = lib.mkMerge [
@@ -43,7 +46,7 @@ in
       homelab.grafana.overviews.cluster = {
         title = "Cluster";
         panels =
-          lib.optionalAttrs config.homelab.loki.grafana.enable {
+          lib.optionalAttrs (config.homelab.loki.present && config.homelab.alloy.logs.enable) {
             k3s-levels = {
               order = 910;
               w = 8;
