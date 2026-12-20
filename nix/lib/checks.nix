@@ -134,6 +134,56 @@
         fi
         touch $out
       '';
+  # Evaluates each feature of `features` (name -> module) on its own: a machine with the feature, the k3s runner, the
+  # host module of the README of shared and `host`, which `readme` has to quote as it is. Fails on the first feature that
+  # does not evaluate, naming it; the inputs the host modules get are `inputs` and homelab-shared
+  alone =
+    let
+      inherit (inputs.nixpkgs.lib) nixosSystem;
+    in
+    {
+      pkgs,
+      features,
+      host ? null,
+      readme ? null,
+      inputs ? { },
+    }:
+    let
+      evaluate =
+        name: feature:
+        builtins.addErrorContext "while evaluating the feature ${name} alone, with k3s and the host modules"
+          (nixosSystem {
+            specialArgs.inputs = {
+              homelab-shared = self;
+            }
+            // inputs;
+            modules = [
+              {
+                fileSystems."/" = {
+                  device = "/dev/disk/by-label/root";
+                  fsType = "ext4";
+                };
+                boot.loader.grub.device = "nodev";
+                nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+                system.stateVersion = lib.trivial.release;
+              }
+              feature
+              self.nixosModules.k3s
+              ../host.nix
+            ]
+            ++ lib.optional (host != null) host;
+          }).config.system.build.toplevel.drvPath;
+    in
+    assert lib.assertMsg (
+      host == null || lib.hasInfix (builtins.readFile host) (builtins.readFile readme)
+    ) "The README does not quote ${baseNameOf host} as it is";
+    pkgs.writeText "alone" (
+      lib.concatStrings (
+        lib.mapAttrsToList (
+          name: feature: "${name} ${builtins.unsafeDiscardOutputDependency (evaluate name feature)}\n"
+        ) features
+      )
+    );
   # Fails when a flake.lock has more than one node for a nixos-homelab repo. Two copies of one repo's modules declare
   # their options twice, which stops the eval deep in a trace; this names the inputs that bring each copy, so the
   # consumer can add the missing follows

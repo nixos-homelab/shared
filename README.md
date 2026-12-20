@@ -26,12 +26,60 @@ for the typed resources and submodules of `homelab.kubernetes`, and
 }
 ```
 
+A host imports the runner `k3s`, `cert-manager` and the features it
+runs, and sets what every host of the homelab needs, here with
+placeholder values:
+
 ```nix
 { inputs, ... }:
 {
-  imports = [ inputs.homelab-shared.nixosModules.k3s ];
+  imports = [
+    inputs.homelab-shared.nixosModules.k3s
+    inputs.homelab-shared.nixosModules.cert-manager
+  ];
+  homelab.k3s.dataDir = "/var/lib/rancher/k3s";
+  homelab.workloads = {
+    domain = "example.org";
+    acmeProvider = "letsencrypt-production";
+    gatewayClassName = "cilium";
+  };
+  homelab.cert-manager =
+    let
+      webhook-config = {
+        provider = "cloudflare";
+        secretName = "dns-credentials";
+      };
+    in
+    {
+      acme-staging-issuer = { inherit webhook-config; };
+      acme-production-issuer = { inherit webhook-config; };
+    };
+  users.users.admin = {
+    isNormalUser = true;
+    uid = 1000;
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+kj02ez01d/NBAbS3ybonaf76LMymdbEblV9pHEwZj admin@example.org"
+    ];
+  };
 }
 ```
+
+- `homelab.k3s.dataDir`: where k3s keeps its state.
+- `homelab.workloads.domain`: the domain the hostnames of workloads end
+  in.
+- `homelab.workloads.acmeProvider`: the ClusterIssuer that Gateways and
+  Certificates get their certificates from, `letsencrypt-production` or
+  `letsencrypt-staging` of `cert-manager`.
+- `homelab.workloads.gatewayClassName`: the class of the Gateways, from
+  the module that implements the Gateway API (`cilium` of
+  [nixos-homelab-networking](https://github.com/nixos-homelab/networking)).
+- `homelab.cert-manager.acme-{staging,production}-issuer.webhook-config`:
+  the [libdns](https://github.com/libdns) provider that solves the DNS-01
+  challenges of each issuer, and the Secret in the namespace
+  `cert-manager` with its credentials.
+- A user in `wheel` with a `uid` and an SSH key without options: k8sss
+  makes the key an admin of the cluster.
 
 Importing a module turns its workload on; `homelab.<name>.enable = false` turns it off.
 
@@ -41,7 +89,8 @@ Importing a module turns its workload on; `homelab.<name>.enable = false` turns 
 against their schemas, the log parsers, the queries, and the workloads
 with the contracts of the providers they write to (homepage, Alloy,
 Grafana, Loki, Mimir) and none of the implementations of other repos
-(`without-providers`). The NixOS VM tests
+(`without-providers`), and each workload with only `k3s` and the host
+module of the setup (`alone`). The NixOS VM tests
 are in `nixosTests` (`nix build .#nixosTests.<name>`) and run in CI.
 
 To work on a module with real pods, `dev-cluster` runs k3s unprivileged,
@@ -67,7 +116,8 @@ gate: the VM tests are.
   in this ecosystem builds on, whichever runner runs the cluster: IP
   families, pod/service CIDRs, debug tools, backup aggregation, the
   images to preload and the manifests to apply, and the facts the runner
-  sets (kubeconfig, unit, Kubernetes version).
+  sets (kubeconfig, unit, Kubernetes version). A host with manifests to
+  apply and no runner fails to evaluate.
 - **k3s**: runs the cluster on [k3s](https://k3s.io) (`homelab.k3s`): it
   imports `cluster`, preloads its images (each once, so a boot or deploy
   imports only the images that changed), applies its manifests, removes

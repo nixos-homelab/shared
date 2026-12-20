@@ -169,6 +169,13 @@
                   ];
                 }).config;
             };
+            # Each workload feature evaluates with k3s and the host module of the README, and nothing else
+            checks.alone = self.lib.checks.alone {
+              inherit pkgs;
+              features = lib.getAttrs [ "cert-manager" "homepage" "k3s" "k8sss" ] self.nixosModules;
+              host = ./nix/host.nix;
+              readme = ./README.md;
+            };
             checks.manifests = self.lib.checks.manifests {
               inherit pkgs;
               modules = features ++ [
