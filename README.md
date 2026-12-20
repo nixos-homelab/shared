@@ -37,10 +37,8 @@ placeholder values:
     inputs.homelab-shared.nixosModules.k3s
     inputs.homelab-shared.nixosModules.cert-manager
   ];
-  homelab.k3s.dataDir = "/var/lib/rancher/k3s";
   homelab.workloads = {
     domain = "example.org";
-    acmeProvider = "letsencrypt-production";
     gatewayClassName = "cilium";
   };
   homelab.cert-manager =
@@ -65,12 +63,8 @@ placeholder values:
 }
 ```
 
-- `homelab.k3s.dataDir`: where k3s keeps its state.
 - `homelab.workloads.domain`: the domain the hostnames of workloads end
   in.
-- `homelab.workloads.acmeProvider`: the ClusterIssuer that Gateways and
-  Certificates get their certificates from, `letsencrypt-production` or
-  `letsencrypt-staging` of `cert-manager`.
 - `homelab.workloads.gatewayClassName`: the class of the Gateways, from
   the module that implements the Gateway API (`cilium` of
   [nixos-homelab-networking](https://github.com/nixos-homelab/networking)).
@@ -80,6 +74,12 @@ placeholder values:
   `cert-manager` with its credentials.
 - A user in `wheel` with a `uid` and an SSH key without options: k8sss
   makes the key an admin of the cluster.
+
+k3s keeps its state in `homelab.k3s.dataDir`, by default
+`/var/lib/rancher/k3s`. A new host gets its certificates from the
+staging issuer of Let's Encrypt, which browsers do not trust and which
+has room for the retries of a first setup. Once they issue, set
+`homelab.workloads.acmeProvider = "letsencrypt-production";`.
 
 Importing a module turns its workload on; `homelab.<name>.enable = false` turns it off.
 

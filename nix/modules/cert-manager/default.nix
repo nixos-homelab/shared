@@ -133,6 +133,9 @@ in
           );
         }
         (lib.mkIf cfg.enable {
+          # Staging until the production issuer is chosen, as a new host that fails to get its certificates retries into
+          # the rate limits of production
+          homelab.workloads.acmeProvider = lib.mkDefault "letsencrypt-staging";
           homelab.cluster.imageLocks.${toString ./images.lock} = certManager.refs;
           homelab.cluster.sourceLocks.${toString ../../../.github/pins.lock}.${chart.key} = chart.unlocked;
           homelab.cluster.images = [ webhookImage ] ++ certManager.images;

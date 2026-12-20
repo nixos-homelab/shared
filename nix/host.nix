@@ -4,10 +4,8 @@
     inputs.homelab-shared.nixosModules.k3s
     inputs.homelab-shared.nixosModules.cert-manager
   ];
-  homelab.k3s.dataDir = "/var/lib/rancher/k3s";
   homelab.workloads = {
     domain = "example.org";
-    acmeProvider = "letsencrypt-production";
     gatewayClassName = "cilium";
   };
   homelab.cert-manager =

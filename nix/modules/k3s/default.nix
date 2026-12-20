@@ -19,8 +19,10 @@ in
       cfg = config.homelab.k3s;
       ccfg = config.homelab.cluster;
       kubeconfig = "/etc/rancher/k3s/k3s.yaml";
-      # Where k3s imports images from, through the link to the data directory
-      imageDir = "/var/lib/rancher/k3s/agent/images";
+      # The data directory of k3s by default; a link to `dataDir` where that is elsewhere
+      defaultDataDir = "/var/lib/rancher/k3s";
+      # Where k3s imports images from
+      imageDir = "${defaultDataDir}/agent/images";
       # A docker archive as an OCI archive with zstd-compressed layers, under the reference containerd gives the docker
       # archive's tag (`redis:8` is `docker.io/library/redis:8`). containerd keeps the layers compressed, which the docker
       # archives of `dockerTools` and `pullImage` don't have. The archive is self-contained, but its uncompressed JSON
@@ -150,6 +152,7 @@ in
         dataDir = lib.mkOption {
           description = "Location of the k3s data directory";
           type = lib.types.str;
+          default = defaultDataDir;
         };
         bundledNetworking = lib.mkEnableOption ''
           k3s' own flannel, kube-proxy and network policy controller, for a cluster without a CNI module such as
@@ -281,11 +284,14 @@ in
         environment.systemPackages = [
           (pkgs.writeShellScriptBin "k9s" ''KUBECONFIG=${kubeconfig} exec ${lib.getExe pkgs.k9s} "$@"'')
         ];
-        systemd.tmpfiles.settings."50-k3s-data"."/var/lib/rancher/k3s"."L+" = {
-          user = "root";
-          group = "root";
-          mode = "0755";
-          argument = cfg.dataDir;
+        # A link onto itself would replace the data directory, as `L+` removes what is in its place
+        systemd.tmpfiles.settings."50-k3s-data" = lib.mkIf (cfg.dataDir != defaultDataDir) {
+          ${defaultDataDir}."L+" = {
+            user = "root";
+            group = "root";
+            mode = "0755";
+            argument = cfg.dataDir;
+          };
         };
         systemd.globalEnvironment.KUBECONFIG = kubeconfig;
         networking.firewall.allowedTCPPorts = [ 6443 ];
