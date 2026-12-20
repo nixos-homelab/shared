@@ -134,9 +134,10 @@
         fi
         touch $out
       '';
-  # Evaluates each feature of `features` (name -> module) on its own: a machine with the feature, the k3s runner, the
-  # host module of the README of shared and `host`, which `readme` has to quote as it is. Fails on the first feature that
-  # does not evaluate, naming it; the inputs the host modules get are `inputs` and homelab-shared
+  # Evaluates each feature of `features` (name -> module) on two machines. One has the feature, the k3s runner, the host
+  # module of the README of shared and `host`, which `readme` has to quote as it is; the host modules get `inputs` and
+  # homelab-shared as `inputs`. On the other the feature is alone, so it fails where the feature defines options of a
+  # module it does not import. A failure names the feature and the machine
   alone =
     let
       inherit (inputs.nixpkgs.lib) nixosSystem;
@@ -149,30 +150,43 @@
       inputs ? { },
     }:
     let
-      evaluate =
-        name: feature:
-        builtins.addErrorContext "while evaluating the feature ${name} alone, with k3s and the host modules"
-          (nixosSystem {
-            specialArgs.inputs = {
-              homelab-shared = self;
+      hosts = lib.unique ([ ../host.nix ] ++ lib.optional (host != null) host);
+      machine =
+        modules:
+        (nixosSystem {
+          specialArgs.inputs = {
+            homelab-shared = self;
+          }
+          // inputs;
+          modules = [
+            {
+              fileSystems."/" = {
+                device = "/dev/disk/by-label/root";
+                fsType = "ext4";
+              };
+              boot.loader.grub.device = "nodev";
+              nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+              system.stateVersion = lib.trivial.release;
             }
-            // inputs;
-            modules = [
-              {
-                fileSystems."/" = {
-                  device = "/dev/disk/by-label/root";
-                  fsType = "ext4";
-                };
-                boot.loader.grub.device = "nodev";
-                nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-                system.stateVersion = lib.trivial.release;
-              }
+          ]
+          ++ modules;
+        }).config;
+      withRunner =
+        name: feature:
+        builtins.addErrorContext "while evaluating the feature ${name} with k3s and the host modules"
+          (machine (
+            [
               feature
               self.nixosModules.k3s
-              ../host.nix
             ]
-            ++ lib.optional (host != null) host;
-          }).config.system.build.toplevel.drvPath;
+            ++ hosts
+          )).system.build.toplevel.drvPath;
+      # The check of the module system that every definition has its option, which needs no values
+      withoutRunner =
+        name: feature:
+        builtins.addErrorContext
+          "while evaluating the feature ${name} alone, without a runner or host modules"
+          (lib.attrNames (machine [ feature ]));
     in
     assert lib.assertMsg (
       host == null || lib.hasInfix (builtins.readFile host) (builtins.readFile readme)
@@ -180,7 +194,8 @@
     pkgs.writeText "alone" (
       lib.concatStrings (
         lib.mapAttrsToList (
-          name: feature: "${name} ${builtins.unsafeDiscardOutputDependency (evaluate name feature)}\n"
+          name: feature:
+          builtins.deepSeq (withoutRunner name feature) "${name} ${builtins.unsafeDiscardOutputDependency (withRunner name feature)}\n"
         ) features
       )
     );
