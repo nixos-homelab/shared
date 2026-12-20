@@ -1,4 +1,12 @@
-{ inputs, self, ... }:
+{
+  config,
+  inputs,
+  self,
+  ...
+}:
+let
+  inherit (config.homelab.features) cluster;
+in
 {
   homelab.features.k8sss =
     {
@@ -18,6 +26,7 @@
     in
     {
       imports = [
+        cluster
         inputs.k8sss.nixosModules.default
         inputs.homelab-monitoring.nixosModules.alloy-contract
         inputs.homelab-monitoring.nixosModules.grafana-contract
