@@ -135,9 +135,9 @@
         touch $out
       '';
   # Evaluates each feature of `features` (name -> module) on two machines. One has the feature, the k3s runner, the host
-  # module of the README of shared and `host`, which `readme` has to quote as it is; the host modules get `inputs` and
-  # homelab-shared as `inputs`. On the other the feature is alone, so it fails where the feature defines options of a
-  # module it does not import. A failure names the feature and the machine
+  # module of the README of shared, `host` and `hosts.<name>`, each of which `readme` has to quote as it is; the host
+  # modules get `inputs` and homelab-shared as `inputs`. On the other the feature is alone, so it fails where the feature
+  # defines options of a module it does not import. A failure names the feature and the machine
   alone =
     let
       inherit (inputs.nixpkgs.lib) nixosSystem;
@@ -146,11 +146,16 @@
       pkgs,
       features,
       host ? null,
+      hosts ? { },
       readme ? null,
       inputs ? { },
     }:
     let
-      hosts = lib.unique ([ ../host.nix ] ++ lib.optional (host != null) host);
+      hostModules =
+        name:
+        lib.unique (
+          [ ../host.nix ] ++ lib.optional (host != null) host ++ lib.optional (hosts ? ${name}) hosts.${name}
+        );
       machine =
         modules:
         (nixosSystem {
@@ -179,7 +184,7 @@
               feature
               self.nixosModules.k3s
             ]
-            ++ hosts
+            ++ hostModules name
           )).system.build.toplevel.drvPath;
       # The check of the module system that every definition has its option, which needs no values
       withoutRunner =
@@ -187,10 +192,18 @@
         builtins.addErrorContext
           "while evaluating the feature ${name} alone, without a runner or host modules"
           (lib.attrNames (machine [ feature ]));
+      unknown = lib.attrNames (removeAttrs hosts (lib.attrNames features));
+      unquoted = lib.filter (file: !lib.hasInfix (builtins.readFile file) (builtins.readFile readme)) (
+        lib.optional (host != null) host ++ lib.attrValues hosts
+      );
     in
     assert lib.assertMsg (
-      host == null || lib.hasInfix (builtins.readFile host) (builtins.readFile readme)
-    ) "The README does not quote ${baseNameOf host} as it is";
+      unknown == [ ]
+    ) "hosts has ${lib.concatStringsSep ", " unknown}, which features does not have";
+    assert lib.assertMsg (unquoted == [ ])
+      "The README does not quote ${
+        lib.concatMapStringsSep ", " (file: "${baseNameOf (dirOf file)}/${baseNameOf file}") unquoted
+      } as it is";
     pkgs.writeText "alone" (
       lib.concatStrings (
         lib.mapAttrsToList (
