@@ -52,14 +52,6 @@ placeholder values:
       acme-staging-issuer = { inherit webhook-config; };
       acme-production-issuer = { inherit webhook-config; };
     };
-  users.users.admin = {
-    isNormalUser = true;
-    uid = 1000;
-    extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+kj02ez01d/NBAbS3ybonaf76LMymdbEblV9pHEwZj admin@example.org"
-    ];
-  };
 }
 ```
 
@@ -72,14 +64,30 @@ placeholder values:
   the [libdns](https://github.com/libdns) provider that solves the DNS-01
   challenges of each issuer, and the Secret in the namespace
   `cert-manager` with its credentials.
-- A user in `wheel` with a `uid` and an SSH key without options: k8sss
-  makes the key an admin of the cluster.
 
 k3s keeps its state in `homelab.k3s.dataDir`, by default
 `/var/lib/rancher/k3s`. A new host gets its certificates from the
 staging issuer of Let's Encrypt, which browsers do not trust and which
 has room for the retries of a first setup. Once they issue, set
 `homelab.workloads.acmeProvider = "letsencrypt-production";`.
+
+A host that runs k8sss adds a user in `wheel` with a `uid` and an SSH
+key without options, which k8sss makes an admin of the cluster:
+
+```nix
+{ inputs, ... }:
+{
+  imports = [ inputs.homelab-shared.nixosModules.k8sss ];
+  users.users.admin = {
+    isNormalUser = true;
+    uid = 1000;
+    extraGroups = [ "wheel" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN+kj02ez01d/NBAbS3ybonaf76LMymdbEblV9pHEwZj admin@example.org"
+    ];
+  };
+}
+```
 
 Importing a module turns its workload on; `homelab.<name>.enable = false` turns it off.
 
