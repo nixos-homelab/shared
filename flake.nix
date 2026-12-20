@@ -106,6 +106,29 @@
             system,
             ...
           }:
+          let
+            # The configuration of a machine with this flake's features, Alloy, Grafana and Loki
+            monitored =
+              (inputs.nixpkgs.lib.nixosSystem {
+                modules = features ++ [
+                  inputs.homelab-monitoring.nixosModules.alloy
+                  inputs.homelab-monitoring.nixosModules.grafana
+                  inputs.homelab-monitoring.nixosModules.loki
+                  self.lib.checks.fixture
+                  self.lib.checks.certManagerFixture
+                  { nixpkgs.hostPlatform = system; }
+                  {
+                    homelab = {
+                      alloy.enable = true;
+                      grafana.enable = true;
+                      loki.enable = true;
+                      homepage.enable = false;
+                      k8sss.enable = false;
+                    };
+                  }
+                ];
+              }).config;
+          in
           {
             # Dead Nix code. Pattern names stay: modules take { config, lib, pkgs, ... } whether they use them or not
             checks.deadnix = pkgs.runCommand "deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
@@ -145,26 +168,7 @@
             # The LogQL queries of this flake's dashboard panels, through the pinned Loki: k3s' journal on Cluster
             checks.logql = inputs.homelab-monitoring.lib.logs.queries {
               inherit pkgs;
-              config =
-                (inputs.nixpkgs.lib.nixosSystem {
-                  modules = features ++ [
-                    inputs.homelab-monitoring.nixosModules.alloy
-                    inputs.homelab-monitoring.nixosModules.grafana
-                    inputs.homelab-monitoring.nixosModules.loki
-                    self.lib.checks.fixture
-                    self.lib.checks.certManagerFixture
-                    { nixpkgs.hostPlatform = system; }
-                    {
-                      homelab = {
-                        alloy.enable = true;
-                        grafana.enable = true;
-                        loki.enable = true;
-                        homepage.enable = false;
-                        k8sss.enable = false;
-                      };
-                    }
-                  ];
-                }).config;
+              config = monitored;
               streams = [
                 {
                   source = "journal";
@@ -174,6 +178,11 @@
                   service_name = "k3s";
                 }
               ];
+            };
+            # The dashboards of this flake against the JSON schemas of the Grafana Foundation SDK
+            checks.dashboards = inputs.homelab-monitoring.lib.grafana.check {
+              inherit pkgs;
+              config = monitored;
             };
             # The PromQL of this flake's alert rules through promtool
             checks.promql = inputs.homelab-monitoring.lib.alerts.check {
