@@ -60,7 +60,6 @@ in
           config.services.k3s.package.airgap-images
         ];
       provided = component: lib.elem component ccfg.providedComponents;
-      ipv4 = self.lib.ipv4;
       kubelib = inputs.kube-generators.lib { inherit pkgs; };
       node = config.networking.hostName;
       drainedAnnotation = "cluster.local/drained-for-shutdown";
@@ -126,7 +125,7 @@ in
           kube-controller-manager-arg = [
             "allocate-node-cidrs"
           ]
-          ++ lib.optional ccfg.enableIPv4 "node-cidr-mask-size-ipv4=${builtins.toString (ipv4.fromString ccfg.podCidr4).prefixLength}"
+          ++ lib.optional ccfg.enableIPv4 "node-cidr-mask-size-ipv4=${lib.last (lib.splitString "/" ccfg.podCidr4)}"
           ++ lib.optional ccfg.enableIPv6 "node-cidr-mask-size-ipv6=96";
         }
         # The cluster's network comes from a CNI module (networking's Cilium), unless k3s brings its own

@@ -1,4 +1,3 @@
-# https://github.com/arnarg/nixidy/blob/65723ff09083d27d58792a739bb56a7885215f07/lib/kustomize.nix
 { lib, ... }:
 with builtins;
 rec {
@@ -80,87 +79,6 @@ rec {
       ((substring 0 54 cleaned) + "-" + (substring 0 8 (hashString "sha256" cleaned)))
     else
       cleaned;
-  /**
-    Build a derivation that renders the kustomization at `path` inside
-    `src` into a single Kubernetes manifest, via `kubectl kustomize`.
-
-    `extraFiles` are copied in before building -- useful for files the
-    kustomization references that aren't already part of `src`. If
-    `options` is given, it's serialized into a ConfigMap named `options`
-    and written to `${path}/options.yaml`, marked with the
-    `config.kubernetes.io/local-config` annotation so kustomize treats it
-    as local, non-deployed configuration (for use with generators or
-    replacements inside the kustomization).
-
-    # Arguments
-
-    `pkgs`: nixpkgs
-
-    `name` (`String`): Used only for the derivation's own name
-
-    `src`: Derivation or path containing the kustomization entrypoint and
-    any relative bases it references
-
-    `path` (`String`): Path inside `src` to build (*optional*, defaults to
-    `"."`)
-
-    `options`: Value to serialize into the `options` ConfigMap (*optional*)
-
-    `extraFiles` (`{ [DestPath] :: SrcPath }`): Additional files to copy in
-    before building (*optional*)
-
-    # Example
-
-    ```nix
-    k8s.buildKustomization { inherit pkgs; } {
-      name = "media";
-      src = ./kustomize/media;
-    }
-    ```
-  */
-  buildKustomization =
-    { pkgs, ... }:
-    {
-      # Only used for derivation name.
-      name,
-      # Derivation containing the kustomization entrypoint and
-      # all relative bases that it might reference.
-      src,
-      # Path in the derivation to build
-      path ? ".",
-      # Options to serialize into a configmap named "options", saved in options.yaml
-      options ? null,
-      # Map {dst = src} of additional files to copy into the derivation
-      extraFiles ? { },
-    }:
-    pkgs.stdenvNoCC.mkDerivation {
-      inherit src;
-      name = "kustomize-${name}";
-
-      phases = [
-        "unpackPhase"
-        "patchPhase"
-        "installPhase"
-      ];
-
-      patchPhase =
-        lib.join "\n" (lib.mapAttrsToList (dst: src: ''cp "${src}" "${dst}"'') extraFiles)
-        + pkgs.lib.optionalString (!isNull options) ''
-          cat >"${path}/options.yaml" <<EOF
-          ${toJSON {
-            apiVersion = "v1";
-            kind = "ConfigMap";
-            metadata.name = "options";
-            metadata.annotations."config.kubernetes.io/local-config" = "true";
-            data = toJSON options;
-          }}
-          EOF
-        '';
-
-      installPhase = ''
-        ${lib.getExe pkgs.kubectl} kustomize "${path}" -o "$out"
-      '';
-    };
   /**
     Build a derivation that applies `patch` to the single manifest `src`
     via `kubectl kustomize`, and returns the patched manifest.
