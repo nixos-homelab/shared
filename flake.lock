@@ -160,6 +160,10 @@
           "homelab-monitoring",
           "homelab-storage"
         ],
+        "import-tree": [
+          "homelab-monitoring",
+          "import-tree"
+        ],
         "kube-generators": [
           "homelab-monitoring",
           "kube-generators"
@@ -179,11 +183,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796846508,
-        "narHash": "sha256-4KHMymWea6ULtuMc4QLiIHrU8Tg6jPDuxIwgS0Icx24=",
+        "lastModified": 1797756630,
+        "narHash": "sha256-YVwCXpPmL5TWqVopt8jVvbSPBnGoBlDXnvbSKFp+QSo=",
         "owner": "nixos-homelab",
         "repo": "development",
-        "rev": "7e2a897f60311a57da3cda6c1574a787223445a1",
+        "rev": "2b676edbf53305f508661609a359873734efb21b",
         "type": "github"
       },
       "original": {
@@ -220,11 +224,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797716009,
-        "narHash": "sha256-LHz1syDM7uFwFISxWYwQB5Qqe5OQTOkWB1ei3DwI1p4=",
+        "lastModified": 1797764647,
+        "narHash": "sha256-7+nxO2vQT5n+FbNd9Qdny6WRT7npGGkVcaldB448JhQ=",
         "owner": "nixos-homelab",
         "repo": "monitoring",
-        "rev": "21d887303e60c576514b9d339feb67d74d9bddef",
+        "rev": "31ea3cf9f85ffdd05b5c6b442e397c2462dc98e2",
         "type": "github"
       },
       "original": {
@@ -272,11 +276,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797716027,
-        "narHash": "sha256-9h9lhOvaVHDOhFQ5m2oz2eX3F9RZwI25To4hGtaN4HI=",
+        "lastModified": 1797756505,
+        "narHash": "sha256-5F1ojwZzgvzRVoXnlhFQPJrNqmCj4caKqlRtK0tn8Fo=",
         "owner": "nixos-homelab",
         "repo": "storage",
-        "rev": "2dea4a8779b6247741e9e8ac400ad21071ad54ed",
+        "rev": "ca3863b11dfe19c9aed9291e9d9e739055df6023",
         "type": "github"
       },
       "original": {
