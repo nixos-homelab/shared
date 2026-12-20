@@ -3,14 +3,17 @@
 {
   homelab.features.cert-manager =
     { config, lib, ... }:
+    let
+      cfg = config.homelab.cert-manager;
+    in
     {
       options.homelab.cert-manager.metrics.enable = lib.mkOption {
         description = "Whether Alloy scrapes cert-manager's metrics.";
         type = lib.types.bool;
-        default = config.homelab.cert-manager.enable && config.homelab.alloy.present;
-        defaultText = lib.literalExpression "config.homelab.cert-manager.enable && config.homelab.alloy.present";
+        default = config.homelab.alloy.present;
+        defaultText = lib.literalExpression "config.homelab.alloy.present";
       };
-      config = lib.mkIf config.homelab.cert-manager.metrics.enable {
+      config = lib.mkIf (cfg.enable && cfg.metrics.enable) {
         homelab.alloy.monitors = {
           # The controller and cainjector. The webhook's Service matches too, but has no port `http-metrics`
           cert-manager = {
