@@ -166,6 +166,7 @@ in
       };
       config = lib.mkIf cfg.enable {
         homelab.cluster = {
+          providedBy = [ "k3s" ];
           inherit kubeconfig;
           unit = "k3s.service";
           kubernetesVersion = lib.head (lib.splitString "+" config.services.k3s.package.version);

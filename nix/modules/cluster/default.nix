@@ -13,6 +13,7 @@ in
     let
       cfg = config.homelab.cluster;
       container-utils = self.packages.${pkgs.stdenv.hostPlatform.system}.container-utils;
+      deployed = lib.attrNames (lib.filterAttrs (_: manifest: manifest.enable) cfg.manifests);
     in
     {
       imports = [ workloads ];
@@ -99,6 +100,19 @@ in
           );
           default = [ ];
         };
+        providedBy = lib.mkOption {
+          description = "The runners that run the cluster on this host, each adding its name: what `present` is computed from.";
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          internal = true;
+        };
+        present = lib.mkOption {
+          description = "Whether a runner runs the cluster on this host, read-only: true where the `k3s` module is on.";
+          type = lib.types.bool;
+          readOnly = true;
+          default = cfg.providedBy != [ ];
+          defaultText = lib.literalExpression "config.homelab.cluster.providedBy != [ ]";
+        };
         kubeconfig = lib.mkOption {
           description = "Path of a kubeconfig with admin rights on the node, as the runner writes it. Set by the runner.";
           type = lib.types.str;
@@ -143,7 +157,15 @@ in
         };
       };
       config = {
-        homelab.kubernetes.kubernetes.version = lib.versions.majorMinor cfg.kubernetesVersion;
+        assertions = [
+          {
+            assertion = cfg.present || deployed == [ ];
+            message = "No runner deploys the manifests of homelab.cluster (${lib.concatStringsSep ", " deployed}): import `nixosModules.k3s` of homelab-shared";
+          }
+        ];
+        homelab.kubernetes.kubernetes.version = lib.mkIf cfg.present (
+          lib.versions.majorMinor cfg.kubernetesVersion
+        );
         homelab.cluster.manifests = lib.mapAttrs (_: content: {
           inherit content;
         }) config.homelab.workloads.manifests;
