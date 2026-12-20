@@ -72,6 +72,7 @@
   manifests =
     let
       inherit (inputs.nixpkgs.lib) nixosSystem;
+      inherit (inputs.homelab-networking.lib) crds;
     in
     {
       pkgs,
@@ -106,7 +107,7 @@
           inherit hash;
         }
       );
-      inherit (self.lib.crds.pinned pkgs) gatewayAPI;
+      inherit (crds.pinned pkgs) gatewayAPI;
       manifests = config.homelab.cluster.payload;
       # What the node imports at start
       preloaded = pkgs.writeText "preloaded-images" (
@@ -123,10 +124,7 @@
           inherit (config.homelab.cluster) imageLocks;
           sourceLocks = lib.recursiveUpdate config.homelab.cluster.sourceLocks {
             ${toString ../../.github/pins.lock} = lib.listToAttrs (
-              map (pin: lib.nameValuePair pin.key pin.unlocked) [
-                kubernetesSchemas
-                gatewayAPI
-              ]
+              map (pin: lib.nameValuePair pin.key pin.unlocked) [ kubernetesSchemas ]
             );
           };
         };

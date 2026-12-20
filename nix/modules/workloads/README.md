@@ -16,7 +16,7 @@ The custom resources are typed too, from the CRDs:
 [`lib.crd2types.customTypes`](https://nixos-homelab.github.io/shared/lib/) turns a
 CustomResourceDefinition into kubenix `customTypes`, at evaluation, so a
 bump of a CRD retypes its resources. This module types Gateway API's
-experimental channel, as pinned in `lib.crds.pinned`; the cert-manager
+experimental channel, as networking pins it (its `lib.crds.pinned`); the cert-manager
 module adds those of its chart, and the module of the CNI its own
 (networking's `cilium-crds`). Every submodule gets them. Their attribute names are kubenix's: the plural cased
 like the kind (`gateways`, `hTTPRoutes`, `ciliumNetworkPolicies`,

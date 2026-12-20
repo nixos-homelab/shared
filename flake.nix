@@ -36,6 +36,19 @@
       inputs.homelab-shared.follows = "";
       inputs.import-tree.follows = "import-tree";
     };
+    # The Gateway API CRDs, which cilium installs and the workload submodule writes resources of
+    homelab-networking = {
+      url = "github:nixos-homelab/networking";
+      inputs.systems.follows = "systems";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.setup-secrets.follows = "setup-secrets";
+      inputs.kube-generators.follows = "kube-generators";
+      inputs.docs.follows = "docs";
+      inputs.homelab-shared.follows = "";
+      inputs.homelab-monitoring.follows = "homelab-monitoring";
+      inputs.import-tree.follows = "import-tree";
+    };
     docs = {
       url = "github:andsens/nix-docs";
       inputs.systems.follows = "systems";
@@ -71,7 +84,6 @@
           lib = {
             checks = import ./nix/lib/checks.nix { inherit self inputs lib; };
             crd2types = import ./nix/lib/crd2types.nix { inherit lib; };
-            crds = import ./nix/lib/crds.nix { inherit self inputs lib; };
             features = import ./nix/lib/features.nix { inherit lib; };
             homepage = import ./nix/lib/homepage.nix { inherit self lib; };
             images = import ./nix/lib/images.nix { inherit lib; };
@@ -234,7 +246,7 @@
                 # cert-manager exits without the CRDs
                 gatewayCRDs =
                   (inputs.kube-generators.lib { inherit pkgs; }).toYAMLStreamFile
-                    (self.lib.crds.pinned pkgs).gatewayAPI.crds;
+                    (inputs.homelab-networking.lib.crds.pinned pkgs).gatewayAPI.crds;
               };
               lock-images = pkgs.callPackage ./nix/packages/lock-images { };
               lib-docs = inputs.docs.lib.docs.lib {
