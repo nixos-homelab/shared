@@ -91,6 +91,52 @@ in
               lib.filter ({ name, value }: value.enable) (lib.attrsToList attrs)
             )
           );
+      configData = {
+        "kubernetes.yaml" = builtins.toJSON { mode = "cluster"; };
+        "bookmarks.yaml" = builtins.toJSON (
+          lib.mapAttrsToList (category: contents: {
+            "${category}" = map ({ name, value }: { "${name}" = [ value ]; }) (toSortedList contents);
+          }) cfg.bookmarks
+        );
+        "services.yaml" = builtins.toJSON (
+          lib.mapAttrsToList (category: contents: {
+            "${category}" = map ({ name, value }: {
+              ${name} = lib.removeAttrs value [
+                "egress"
+                "secrets"
+              ];
+            }) (toSortedList contents);
+          }) cfg.services
+        );
+        "widgets.yaml" = builtins.toJSON (
+          map (
+            { name, value }:
+            {
+              ${name} = value.settings;
+            }
+          ) (toSortedList cfg.widgets)
+        );
+        "docker.yaml" = "";
+        "settings.yaml" = builtins.toJSON {
+          disableUpdateCheck = true;
+          background = "/assets/${backgroundAsset}";
+          cardBlur = "xs";
+          # The module repos declare the sections, so with none of them there are none
+          layout = map (
+            { name, value }:
+            {
+              ${name} =
+                if value ? layout then
+                  (lib.removeAttrs value.layout [ "additionalSettings" ]) // value.layout.additionalSettings or { }
+                else
+                  { };
+            }
+          ) (toSortedList (cfg.sections or { }));
+        };
+        "proxmox.yaml" = "";
+        "custom.css" = "";
+        "custom.js" = "";
+      };
     in
     {
       imports = [
@@ -234,58 +280,19 @@ in
           # In the manifest with the namespace, as `homepage-static` came before it (see cert-manager)
           config.kubernetes.objects = kubelib.fromYAML (builtins.readFile ./homepage.yaml);
           config.kubernetes.resources = {
-            configMaps.homepage.data = {
-              "kubernetes.yaml" = builtins.toJSON { mode = "cluster"; };
-              "bookmarks.yaml" = builtins.toJSON (
-                lib.mapAttrsToList (category: contents: {
-                  "${category}" = map ({ name, value }: { "${name}" = [ value ]; }) (toSortedList contents);
-                }) cfg.bookmarks
+            configMaps.homepage.data = configData;
+            deployments.homepage.spec.template = {
+              # A subPath mount never follows its ConfigMap, so the pod is replaced when the config changes
+              metadata.annotations."cluster.local/config-checksum" = builtins.hashString "sha256" (
+                builtins.toJSON configData
               );
-              "services.yaml" = builtins.toJSON (
-                lib.mapAttrsToList (category: contents: {
-                  "${category}" = map ({ name, value }: {
-                    ${name} = lib.removeAttrs value [
-                      "egress"
-                      "secrets"
-                    ];
-                  }) (toSortedList contents);
-                }) cfg.services
-              );
-              "widgets.yaml" = builtins.toJSON (
-                map (
-                  { name, value }:
-                  {
-                    ${name} = value.settings;
-                  }
-                ) (toSortedList cfg.widgets)
-              );
-              "docker.yaml" = "";
-              "settings.yaml" = builtins.toJSON {
-                disableUpdateCheck = true;
-                background = "/assets/${backgroundAsset}";
-                cardBlur = "xs";
-                # The module repos declare the sections, so with none of them there are none
-                layout = map (
-                  { name, value }:
-                  {
-                    ${name} =
-                      if value ? layout then
-                        (lib.removeAttrs value.layout [ "additionalSettings" ]) // value.layout.additionalSettings or { }
-                      else
-                        { };
-                  }
-                ) (toSortedList (cfg.sections or { }));
-              };
-              "proxmox.yaml" = "";
-              "custom.css" = "";
-              "custom.js" = "";
-            };
-            deployments.homepage.spec.template.spec = {
-              serviceAccountName = "homepage";
-              volumes = {
-                config.configMap.name = "homepage";
-                logs.emptyDir = { };
-                pages.emptyDir = { };
+              spec = {
+                serviceAccountName = "homepage";
+                volumes = {
+                  config.configMap.name = "homepage";
+                  logs.emptyDir = { };
+                  pages.emptyDir = { };
+                };
               };
             };
           };
