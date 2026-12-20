@@ -101,17 +101,17 @@ in
           default = [ ];
         };
         providedBy = lib.mkOption {
-          description = "The runners that run the cluster on this host, each adding its name: what `present` is computed from.";
+          description = "Modules that run the cluster on this host, each adding its name where it is on";
           type = lib.types.listOf lib.types.str;
           default = [ ];
           internal = true;
         };
         present = lib.mkOption {
-          description = "Whether a runner runs the cluster on this host, read-only: true where the `k3s` module is on.";
+          description = "Whether the cluster runs on this host";
           type = lib.types.bool;
-          readOnly = true;
           default = cfg.providedBy != [ ];
           defaultText = lib.literalExpression "config.homelab.cluster.providedBy != [ ]";
+          readOnly = true;
         };
         kubeconfig = lib.mkOption {
           description = "Path of a kubeconfig with admin rights on the node, as the runner writes it. Set by the runner.";
