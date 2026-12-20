@@ -52,14 +52,6 @@
         title = "{{exported_namespace}}/{{name}} renewed";
         text = "cert-manager issued a new certificate ({{issuer_name}})";
       };
-      panel = order: w: h: panel: {
-        inherit
-          order
-          w
-          h
-          panel
-          ;
-      };
     in
     {
       config = lib.mkMerge [
@@ -81,7 +73,7 @@
             title = "Services";
             annotations.renewals = renewals;
             panels = {
-              certificates-ready = panel 12 6 4 (
+              certificates-ready = g.at 12 6 4 (
                 g.ratio (
                   {
                     title = "Certificates ready";
@@ -90,8 +82,8 @@
                   // certificatesReady
                 )
               );
-              certificate-life = panel 13 6 4 (g.stat lowestLife);
-              certificates = panel 300 24 17 (
+              certificate-life = g.at 13 6 4 (g.stat lowestLife);
+              certificates = g.at 300 24 17 (
                 g.table {
                   title = "Certificates";
                   description = "Every certificate cert-manager manages, the one with the least life left first: its issuer, whether it's ready, the share of its lifetime left (orange under a quarter, when renewal is late; red under a tenth), when it expires, and when cert-manager renews it (a renewal in the past is overdue)";
@@ -179,7 +171,7 @@
             title = "Cluster";
             annotations.renewals = renewals;
             panels = {
-              issuers = panel 20 3 4 (
+              issuers = g.at 20 3 4 (
                 g.ratio {
                   title = "Issuers";
                   description = "cert-manager's Issuers and ClusterIssuers that are ready (an ACME account registered, a CA's key in place), of all of them";
@@ -188,7 +180,7 @@
                   crit = 0.99;
                 }
               );
-              certificates = panel 21 3 4 (
+              certificates = g.at 21 3 4 (
                 g.ratio (
                   {
                     title = "Certificates";
