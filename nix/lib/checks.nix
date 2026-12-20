@@ -283,4 +283,51 @@
           exit 1
         ''
     );
+  /**
+    Fails when `flake-edit follow` would add or remove a follows in
+    `flake`, and prints the change. It reads the lock offline and leaves
+    `follows = ""` alone. `nix run --inputs-from . nixpkgs#flake-edit --
+    follow` applies the change and relocks; put the lines in the form of
+    the flake after it.
+
+    # Example
+
+    ```nix
+    checks.flake-follows = inputs.homelab-shared.lib.checks.flakeFollows {
+      inherit pkgs;
+      flake = ./flake.nix;
+      lockFile = ./flake.lock;
+    };
+    ```
+
+    # Arguments
+
+    `pkgs`: nixpkgs
+
+    `flake` (`Path`): the `flake.nix`
+
+    `lockFile` (`Path`): the `flake.lock` of `flake`
+
+    `config` (`Path`): a flake-edit configuration, for nested inputs to
+    leave alone in `follow.ignore` (*optional*)
+  */
+  flakeFollows =
+    {
+      pkgs,
+      flake,
+      lockFile,
+      config ? null,
+    }:
+    pkgs.runCommand "flake-follows" { nativeBuildInputs = [ pkgs.flake-edit ]; } ''
+      install -m 644 ${flake} flake.nix
+      install -m 644 ${lockFile} flake.lock
+      flake-edit --no-lock --no-cache --non-interactive follow ${
+        lib.optionalString (config != null) "--config ${config}"
+      } >/dev/null
+      if ! diff -u ${flake} flake.nix >&2; then
+        echo 'flake-edit follow would change these follows' >&2
+        exit 1
+      fi
+      touch $out
+    '';
 }

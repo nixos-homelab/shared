@@ -47,64 +47,6 @@
         "type": "github"
       }
     },
-    "docs_2": {
-      "inputs": {
-        "flake-parts": [
-          "k8sss",
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "k8sss",
-          "nixpkgs"
-        ],
-        "systems": [
-          "k8sss",
-          "systems"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794770722,
-        "narHash": "sha256-WWJ8YmiEwrSdwA0q6JJP8yohd3XqQuLS55zQZAxDPjk=",
-        "owner": "andsens",
-        "repo": "nix-docs",
-        "rev": "000d8e66552cd854f82ddd70d150d6899664bd24",
-        "type": "github"
-      },
-      "original": {
-        "owner": "andsens",
-        "repo": "nix-docs",
-        "type": "github"
-      }
-    },
-    "docs_3": {
-      "inputs": {
-        "flake-parts": [
-          "setup-secrets",
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "setup-secrets",
-          "nixpkgs"
-        ],
-        "systems": [
-          "setup-secrets",
-          "systems"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794962771,
-        "narHash": "sha256-T7k0KvX3fWH+syQtSXYcCFTDcIdO/L4brpQM3ASFiVs=",
-        "owner": "andsens",
-        "repo": "nix-docs",
-        "rev": "2ebc48e609dd1d9252e07f9e210bc9ab01129a34",
-        "type": "github"
-      },
-      "original": {
-        "owner": "andsens",
-        "repo": "nix-docs",
-        "type": "github"
-      }
-    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -123,7 +65,9 @@
     },
     "flake-parts": {
       "inputs": {
-        "nixpkgs-lib": "nixpkgs-lib"
+        "nixpkgs-lib": [
+          "nixpkgs"
+        ]
       },
       "locked": {
         "lastModified": 1796169493,
@@ -347,28 +291,17 @@
         "type": "github"
       }
     },
-    "import-tree_2": {
-      "locked": {
-        "lastModified": 1784254960,
-        "narHash": "sha256-iI88R3wHz8wTKQb5orvpc51L/Xr64AJyxid/0MKa/b8=",
-        "owner": "vic",
-        "repo": "import-tree",
-        "rev": "4ebb10ae17d5f1ad366e7aef5b92cb8eecf24f69",
-        "type": "github"
-      },
-      "original": {
-        "owner": "vic",
-        "repo": "import-tree",
-        "type": "github"
-      }
-    },
     "k8sss": {
       "inputs": {
-        "docs": "docs_2",
+        "docs": [
+          "docs"
+        ],
         "flake-parts": [
           "flake-parts"
         ],
-        "kube-generators": "kube-generators",
+        "kube-generators": [
+          "kube-generators"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -405,21 +338,6 @@
         "type": "github"
       }
     },
-    "kube-generators_2": {
-      "locked": {
-        "lastModified": 1762437901,
-        "narHash": "sha256-5yuJODagAq+aMXQAT2c0gfXKLqapmA6eUHR33jKNHuU=",
-        "owner": "farcaller",
-        "repo": "nix-kube-generators",
-        "rev": "810dcf792081790648ba9ae705b9a2286115ace8",
-        "type": "github"
-      },
-      "original": {
-        "owner": "farcaller",
-        "repo": "nix-kube-generators",
-        "type": "github"
-      }
-    },
     "kubenix": {
       "inputs": {
         "devshell": "devshell",
@@ -427,7 +345,9 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "import-tree": "import-tree_2",
+        "import-tree": [
+          "import-tree"
+        ],
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -463,21 +383,6 @@
         "owner": "NixOS",
         "ref": "nixos-26.11",
         "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-lib": {
-      "locked": {
-        "lastModified": 1795928076,
-        "narHash": "sha256-2/n+aJ69nHqhMh3//zNOzohEu5bI29vtIhtXQ6Cns3M=",
-        "owner": "nix-community",
-        "repo": "nixpkgs.lib",
-        "rev": "052e13f3a0d2defdd6ac5024c21fc127d1da09ee",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "nixpkgs.lib",
         "type": "github"
       }
     },
@@ -528,7 +433,7 @@
         "homelab-networking": "homelab-networking",
         "import-tree": "import-tree",
         "k8sss": "k8sss",
-        "kube-generators": "kube-generators_2",
+        "kube-generators": "kube-generators",
         "kubenix": "kubenix",
         "nixpkgs": "nixpkgs",
         "setup-secrets": "setup-secrets",
@@ -537,7 +442,9 @@
     },
     "setup-secrets": {
       "inputs": {
-        "docs": "docs_3",
+        "docs": [
+          "docs"
+        ],
         "flake-parts": [
           "flake-parts"
         ],

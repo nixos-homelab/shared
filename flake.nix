@@ -3,25 +3,32 @@
   inputs = {
     systems.url = "github:nix-systems/default-linux";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    flake-parts.url = "github:hercules-ci/flake-parts";
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
     import-tree.url = "github:denful/import-tree";
     kubenix = {
       url = "github:hall/kubenix";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.systems.follows = "systems";
+      inputs.import-tree.follows = "import-tree";
     };
     setup-secrets = {
       url = "github:andsens/nixos-setup-secrets";
       inputs.systems.follows = "systems";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.docs.follows = "docs";
     };
     k8sss = {
       url = "github:andsens/k8sss";
       inputs.systems.follows = "systems";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
+      inputs.docs.follows = "docs";
+      inputs.kube-generators.follows = "kube-generators";
     };
     kube-generators.url = "github:farcaller/nix-kube-generators";
     # The contracts of Alloy, Grafana and Loki, for what the components here write into them, and the providers for the checks
@@ -112,6 +119,12 @@
             # One lock node per homelab repo
             checks.flake-lock = self.lib.checks.flakeLock {
               inherit pkgs;
+              lockFile = ./flake.lock;
+            };
+            # The follows that flake-edit derives from the lock
+            checks.flake-follows = self.lib.checks.flakeFollows {
+              inherit pkgs;
+              flake = ./flake.nix;
               lockFile = ./flake.lock;
             };
             # The VM tests, under the NixOS test driver (needs KVM): `nix build .#nixosTests.<name>`. They stay out of the
