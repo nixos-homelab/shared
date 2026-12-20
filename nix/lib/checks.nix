@@ -39,15 +39,47 @@
         acme-production-issuer = { inherit webhook-config; };
       };
   };
-  # Checks what a set of NixOS modules sends to the cluster, on top of a k3s cluster on the fixture, without running
-  # one: every manifest against the Kubernetes schemas and those of the CRDs it uses, every container against pulling.
-  # config, a whole machine's NixOS configuration, takes the place of that cluster and the modules
+  /**
+    Checks what a set of NixOS modules sends to the cluster, on top of a k3s
+    cluster on the fixture, without running one: every manifest against the
+    Kubernetes schemas and those of the CRDs it uses, every container against
+    pulling.
+
+    # Example
+
+    ```nix
+    checks.manifests = inputs.homelab-shared.lib.checks.manifests {
+      inherit pkgs;
+      inputs = inputs // { homelab-media = self; };
+      modules = lib.attrValues self.nixosModules ++ [ ./nix/hosts/plex.nix ];
+    };
+    ```
+
+    # Arguments
+
+    `pkgs`: nixpkgs
+
+    `modules` (`[Module]`): the modules on the machine with k3s and the fixture
+
+    `inputs` (`AttrSet`): the `inputs` of the modules, which host files import
+    from: those of the caller, with its own flake under its input name
+
+    `config` (`AttrSet`): a whole machine's NixOS configuration, in place of
+    the machine of `modules`
+
+    `name` (`String`): the check, `check-<name>`
+  */
   manifests =
+    let
+      inherit (inputs.nixpkgs.lib) nixosSystem;
+    in
     {
       pkgs,
       modules ? [ ],
+      inputs ? { },
       config ?
-        (inputs.nixpkgs.lib.nixosSystem {
+        (nixosSystem {
+          specialArgs = { inherit inputs; };
           modules = [
             self.nixosModules.k3s
             self.lib.checks.fixture
