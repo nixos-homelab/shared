@@ -22,7 +22,6 @@
       acmeProvider = "letsencrypt-staging";
       gatewayClassName = "example";
     };
-    homelab.k3s.dataDir = "/var/lib/rancher/k3s";
   };
   # cert-manager on the fixture, its issuers solving DNS-01 through one libdns provider. For the checks of modules that
   # run cert-manager or make Certificates

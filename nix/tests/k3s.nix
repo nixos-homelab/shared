@@ -18,8 +18,8 @@ pkgs.testers.runNixOSTest {
       networking.hostName = lib.mkForce "node";
       homelab.k3s = {
         bundledNetworking = true;
-        # The fixture's path is where the module links the data directory from
-        dataDir = lib.mkForce "/var/lib/k3s";
+        # Away from the default path, which the module then links to it
+        dataDir = "/var/lib/k3s";
       };
       # On a real machine the data directory is a filesystem of its own, which exists before k3s starts
       systemd.tmpfiles.rules = [ "d /var/lib/k3s 0700 root root -" ];
