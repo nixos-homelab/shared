@@ -1,0 +1,50 @@
+name: Lock images
+
+# Called by lock-images.yaml of each homelab repository, which keeps the
+# trigger with its paths, the permissions, and says what it locks. Commits
+# the locks that `lock-images` writes to the branch of the Dependabot pull
+# request.
+on:
+  workflow_call:
+    inputs:
+      installable:
+        description: The lock-images app, resolved with the inputs of the calling flake as registry entries
+        type: string
+        default: homelab-shared#lock-images
+    secrets:
+      # Passed by name: the caller reads it from its own secrets, which in a
+      # run Dependabot triggers hold the Dependabot secrets.
+      # A PAT with contents: write, as a push with GITHUB_TOKEN starts no
+      # workflow runs on the new commit
+      LOCK_IMAGES_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    # The github context is that of the caller
+    if: github.actor == 'dependabot[bot]'
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.head_ref }}
+        token: ${{ secrets.LOCK_IMAGES_TOKEN }}
+    - name: Install Nix
+      uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      with:
+        extra_nix_config: experimental-features = nix-command flakes
+    - name: Lock the images
+      run: nix run --inputs-from . "$INSTALLABLE"
+      env:
+        INSTALLABLE: ${{ inputs.installable }}
+    - name: Commit the locks
+      run: |
+        git diff --quiet && exit
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git commit -am 'images: Lock the bumped images'
+        git push
