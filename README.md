@@ -101,6 +101,11 @@ Grafana, Loki, Mimir) and none of the implementations of other repos
 module of the setup (`alone`). The NixOS VM tests
 are in `nixosTests` (`nix build .#nixosTests.<name>`) and run in CI.
 
+The CI of a homelab repo can call two reusable workflows of this repo:
+`.github/workflows/reusable-check.yaml` (the flake check, and with
+`vm-tests: true` the VM tests) and `.github/workflows/reusable-auto-merge.yaml`
+(auto-merge of pull requests from Dependabot, given `AUTOMERGE_TOKEN`).
+
 To work on a module with real pods, `dev-cluster` runs k3s unprivileged,
 in nested namespaces, with a test's payload loaded the way its node gets
 it:
