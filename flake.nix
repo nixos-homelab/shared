@@ -73,7 +73,7 @@
             crd2types = import ./nix/lib/crd2types.nix { inherit lib; };
             crds = import ./nix/lib/crds.nix { inherit self inputs lib; };
             features = import ./nix/lib/features.nix { inherit lib; };
-            homepage = import ./nix/lib/homepage.nix { inherit lib; };
+            homepage = import ./nix/lib/homepage.nix { inherit self lib; };
             images = import ./nix/lib/images.nix { inherit lib; };
             ipv4 = import ./nix/lib/ipv4.nix { inherit lib; };
             k8s = import ./nix/lib/k8s.nix { inherit lib; };

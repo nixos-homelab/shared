@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ self, lib, ... }:
 {
   sectionOption = lib.types.submodule {
     options = {
@@ -39,6 +39,29 @@
           default = { };
         };
       };
+    };
+  };
+
+  /**
+    The module of a feature that declares the homepage section `name`: the
+    option `homelab.homepage.sections.<name>`, of type `sectionOption`, with
+    the homepage contract imported.
+
+    # Example
+
+    ```nix
+    homelab.features.homepage = inputs.homelab-shared.lib.homepage.section "Media";
+    ```
+
+    # Arguments
+
+    `name` (`String`): the section, as homepage shows it
+  */
+  section = name: {
+    imports = [ self.nixosModules.homepage-contract ];
+    options.homelab.homepage.sections.${name} = lib.mkOption {
+      description = "Layout of the ${lib.toLower name} section";
+      type = self.lib.homepage.sectionOption;
     };
   };
 }
