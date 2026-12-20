@@ -10,6 +10,14 @@ instance goes to the runner as a manifest of its own, named after the
 instance;
 the other objects go to the manifest `kubenix`.
 
+Objects written in YAML are typed the same way through
+[`lib.k8s.toResources`](https://nixos-homelab.github.io/shared/lib/); a
+custom resource among them needs the types of its CRD (below):
+
+```nix
+kubernetes.api.resources = inputs.homelab-shared.lib.k8s.toResources (kubelib.fromYAML (builtins.readFile ./rbac.yaml));
+```
+
 ## Custom resources
 
 The custom resources are typed too, from the CRDs:

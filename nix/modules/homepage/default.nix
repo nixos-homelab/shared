@@ -278,7 +278,9 @@ in
             };
           };
           # In the manifest with the namespace, as `homepage-static` came before it (see cert-manager)
-          config.kubernetes.objects = kubelib.fromYAML (builtins.readFile ./homepage.yaml);
+          config.kubernetes.api.resources = self.lib.k8s.toResources (
+            kubelib.fromYAML (builtins.readFile ./homepage.yaml)
+          );
           config.kubernetes.resources = {
             configMaps.homepage.data = configData;
             deployments.homepage.spec.template = {

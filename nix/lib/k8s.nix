@@ -23,6 +23,61 @@ rec {
       metadata.name = namespace;
     };
   /**
+    Put Kubernetes objects under the typed resources of kubenix, the value
+    for `kubernetes.api.resources`, so the types check each object.
+    kubenix keys resources by group, version, kind and name: two objects
+    with the same four fail the evaluation, whatever their namespaces. An
+    object without a namespace keeps none.
+
+    # Arguments
+
+    `objects` (`[AttrSet]`): The objects, as `fromYAML` of
+    nix-kube-generators returns them
+
+    # Example
+
+    ```nix
+    kubernetes.api.resources = k8s.toResources (kubelib.fromYAML (builtins.readFile ./rbac.yaml));
+    ```
+  */
+  toResources =
+    objects:
+    let
+      keyed = map (
+        object:
+        let
+          groupVersion = lib.splitString "/" object.apiVersion;
+        in
+        {
+          path = [
+            (if length groupVersion == 1 then "core" else head groupVersion)
+            (lib.last groupVersion)
+            object.kind
+            object.metadata.name
+          ];
+          inherit object;
+        }
+      ) objects;
+      collisions = lib.filter (same: length same > 1) (
+        attrValues (lib.groupBy ({ path, ... }: lib.concatStringsSep "/" path) keyed)
+      );
+      describe =
+        same:
+        "${(head same).object.apiVersion} ${(head same).object.kind} ${(head same).object.metadata.name} in the namespaces ${
+          lib.concatMapStringsSep ", " ({ object, ... }: object.metadata.namespace or "(none)") same
+        }";
+    in
+    if collisions != [ ] then
+      throw "k8s.toResources: kubenix keys resources by group, version, kind and name, so these objects would merge: ${
+        lib.concatMapStringsSep "; " describe collisions
+      }"
+    else
+      lib.mkMerge (
+        map (
+          { path, object }: lib.setAttrByPath path (lib.recursiveUpdate { metadata.namespace = null; } object)
+        ) keyed
+      );
+  /**
     Replace every character in `string` that doesn't match `validCharsRE`
     with `replaceWith`.
 

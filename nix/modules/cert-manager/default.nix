@@ -146,9 +146,10 @@ in
               # applies manifests in the order of their names, the kinds of a manifest in their order in it, and after a
               # failure everything again 15 s later. `cert-manager-helm` came before this one, which kept the controller and
               # its webhook waiting for that second pass
-              kubernetes.objects =
-                kubelib.fromYAML (builtins.readFile certManager.manifest)
-                ++ kubelib.fromYAML (builtins.readFile ./cert-manager-webhook-libdns.yaml);
+              kubernetes.objects = kubelib.fromYAML (builtins.readFile certManager.manifest);
+              kubernetes.api.resources = self.lib.k8s.toResources (
+                kubelib.fromYAML (builtins.readFile ./cert-manager-webhook-libdns.yaml)
+              );
               kubernetes.resources =
                 let
                   acmeIssuer = server: privateKey: webhook-config: {
