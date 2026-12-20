@@ -188,57 +188,17 @@
                 }
               ];
             };
-            # The workloads of this flake with the contracts of Alloy, Grafana, Loki and Mimir and none of their
-            # implementations; homepage is this flake's own, and the PostgreSQL and Redis implementations would be in
-            # only where a workload asserts on their presence. The manifests as `manifests` checks them, none of the
-            # four present, nothing deployed for Alloy to scrape
-            checks.without-providers =
-              let
-                providers = [
-                  "alloy"
-                  "grafana"
-                  "loki"
-                  "mimir"
-                ];
-                inherit
-                  (inputs.nixpkgs.lib.nixosSystem {
-                    modules =
-                      features
-                      ++ map (p: inputs.homelab-monitoring.nixosModules."${p}-contract") providers
-                      ++ [
-                        self.lib.checks.fixture
-                        self.lib.checks.certManagerFixture
-                        { nixpkgs.hostPlatform = system; }
-                      ];
-                  })
-                  config
-                  ;
-                present = lib.filter (p: config.homelab.${p}.present) providers;
-              in
-              assert lib.assertMsg (present == [ ]) "Present without an implementation: ${toString present}";
-              pkgs.runCommand "without-providers"
-                {
-                  nativeBuildInputs = [ pkgs.yq-go ];
-                  manifests = self.lib.checks.manifests {
-                    inherit pkgs config;
-                    name = "without-providers";
-                  };
-                }
-                ''
-                  all=$(yq e -N '(.items[]? // .)
-                    | select(.kind == "ServiceMonitor" or .kind == "PodMonitor"
-                      or (.kind == "Service" and ([.spec.ports[]? | select(.name // "" | test("metrics"))] | length > 0))
-                      or ([.. | select(tag == "!!map") | select(has("image") and (.name | tag == "!!str"))
-                        | select(.name | test("exporter"))] | length > 0))
-                    | (.metadata.namespace // "") + "/" + .kind + "/" + .metadata.name' ${config.homelab.cluster.payload}/*.yaml)
-                  # The cert-manager release serves its metrics whether or not anything scrapes them
-                  scraped=$(grep -v '^cert-manager/' <<<"$all" || true)
-                  if [[ -n $scraped ]]; then
-                    printf "Deployed for Alloy to scrape:\n%s\n" "$scraped" >&2
-                    exit 1
-                  fi
-                  touch $out
-                '';
+            # homepage is this flake's own
+            checks.without-providers = inputs.homelab-monitoring.lib.providers.check {
+              inherit pkgs;
+              providers = [
+                "alloy"
+                "grafana"
+                "loki"
+                "mimir"
+              ];
+              modules = features ++ [ self.lib.checks.certManagerFixture ];
+            };
             # Two homepage entries declaring one secret fail with a message naming both
             checks.homepage-secrets =
               let
