@@ -80,11 +80,14 @@ in
         attrs:
         map
           (
-            elem:
-            lib.removeAttrs elem [
-              "enable"
-              "sort"
-            ]
+            { name, value }:
+            {
+              inherit name;
+              value = lib.removeAttrs value [
+                "enable"
+                "sort"
+              ];
+            }
           )
           (
             lib.sortOn ({ name, value }: value.sort) (
