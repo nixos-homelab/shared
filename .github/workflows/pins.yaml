@@ -13,6 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     # The cert-manager chart, from charts.jetstack.io, whose versions are these tags
-    - uses: cert-manager/cert-manager@v1.21.3
+    - uses: cert-manager/cert-manager@v1.22.0
     # No tags: Dependabot follows the latest commit
-    - uses: yannh/kubernetes-json-schema@8f3a9bddccbbf525cf0ec3580f752659011e1fa8
+    - uses: yannh/kubernetes-json-schema@d1c4696e4196b30341bd6831f1eaead0585ce936
