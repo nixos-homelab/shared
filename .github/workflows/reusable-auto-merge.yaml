@@ -1,7 +1,7 @@
 name: Auto-merge
 
 # Called by auto-merge.yaml of each homelab repository, which keeps the trigger.
-# Pull requests from Dependabot and from Claude sessions merge by themselves
+# Pull requests from Dependabot and from agent sessions merge by themselves
 # once the required check passes. Dependabot pull requests run with read-only
 # default permissions, so this needs its own workflow rather than a step
 # tacked onto the check - see GitHub's docs on automating Dependabot:
@@ -23,16 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The github context is that of the caller. Either Dependabot opened the
-    # pull request and triggered this run, or a Claude session did: a
-    # non-draft pull request from a `claude/` branch of the calling repository
-    # (never a fork, which gets no secrets anyway), opened and pushed by
-    # andsens, the user whose token those sessions push with. A push by anyone
-    # else (the lock job's included) triggers a run as that user and is
-    # skipped; auto-merge enabled before then carries over.
+    # pull request and triggered this run, or an agent session did: a
+    # non-draft pull request from an `agent/` or `claude/` branch of the
+    # calling repository (never a fork, which gets no secrets anyway), opened
+    # and pushed by andsens, the user whose token those sessions push with. A
+    # push by anyone else (the lock job's included) triggers a run as that
+    # user and is skipped; auto-merge enabled before then carries over.
     if: >-
       (github.event.pull_request.user.login == 'dependabot[bot]' &&
        github.actor == 'dependabot[bot]') ||
-      (startsWith(github.event.pull_request.head.ref, 'claude/') &&
+      ((startsWith(github.event.pull_request.head.ref, 'agent/') ||
+        startsWith(github.event.pull_request.head.ref, 'claude/')) &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login == 'andsens' &&
        github.actor == 'andsens' &&
