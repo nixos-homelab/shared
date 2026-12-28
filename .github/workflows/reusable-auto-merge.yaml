@@ -24,16 +24,15 @@ jobs:
     timeout-minutes: 20
     # The github context is that of the caller. Either Dependabot opened the
     # pull request and triggered this run, or an agent session did: a
-    # non-draft pull request from an `agent/` or `claude/` branch of the
-    # calling repository (never a fork, which gets no secrets anyway), opened
-    # and pushed by andsens, the user whose token those sessions push with. A
-    # push by anyone else (the lock job's included) triggers a run as that
-    # user and is skipped; auto-merge enabled before then carries over.
+    # non-draft pull request from an `agent/` branch of the calling repository
+    # (never a fork, which gets no secrets anyway), opened and pushed by
+    # andsens, the user whose token those sessions push with. A push by anyone
+    # else (the lock job's included) triggers a run as that user and is
+    # skipped; auto-merge enabled before then carries over.
     if: >-
       (github.event.pull_request.user.login == 'dependabot[bot]' &&
        github.actor == 'dependabot[bot]') ||
-      ((startsWith(github.event.pull_request.head.ref, 'agent/') ||
-        startsWith(github.event.pull_request.head.ref, 'claude/')) &&
+      (startsWith(github.event.pull_request.head.ref, 'agent/') &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login == 'andsens' &&
        github.actor == 'andsens' &&
