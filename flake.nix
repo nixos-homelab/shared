@@ -83,12 +83,15 @@
       in
       {
         imports = [
+          (import ./nix/checks.nix self.lib.checks)
           ./nix/features.nix
           (inputs.import-tree ./nix/modules)
         ];
         systems = import systems;
         flake = {
+          flakeModules.checks = import ./nix/checks.nix self.lib.checks;
           lib = {
+            vm = import ./nix/lib/vm.nix { inherit self lib; };
             checks = import ./nix/lib/checks.nix { inherit self inputs lib; };
             crd2types = import ./nix/lib/crd2types.nix { inherit lib; };
             features = import ./nix/lib/features.nix { inherit lib; };
@@ -101,7 +104,6 @@
         };
         perSystem =
           {
-            config,
             pkgs,
             system,
             ...
@@ -130,36 +132,10 @@
               }).config;
           in
           {
-            # Dead Nix code. Pattern names stay: modules take { config, lib, pkgs, ... } whether they use them or not
-            checks.deadnix = pkgs.runCommand "deadnix" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
-              deadnix --fail --no-lambda-pattern-names ${self}
-              touch $out
-            '';
-            checks.formatting = pkgs.runCommand "formatting" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
-              find ${self} -name '*.nix' -exec nixfmt --check {} +
-              touch $out
-            '';
-            # One lock node per homelab repo
-            checks.flake-lock = self.lib.checks.flakeLock {
-              inherit pkgs;
-              lockFile = ./flake.lock;
-            };
-            # The follows that flake-edit derives from the lock
-            checks.flake-follows = self.lib.checks.flakeFollows {
-              inherit pkgs;
-              flake = ./flake.nix;
-              lockFile = ./flake.lock;
-            };
             # The VM tests, under the NixOS test driver (needs KVM): `nix build .#nixosTests.<name>`. They stay out of the
             # checks, so a plain `nix flake check` takes minutes; CI runs both
             # k3s itself on one node
-            legacyPackages.nixosTests.k3s = import ./nix/tests/k3s.nix { inherit self pkgs; };
-            # That the VM tests evaluate, without building or running them
-            checks.nixos-tests = pkgs.writeText "nixos-tests" (
-              lib.concatMapStringsSep "\n" (test: builtins.unsafeDiscardOutputDependency test.drvPath) (
-                lib.attrValues config.legacyPackages.nixosTests
-              )
-            );
+            legacyPackages = import ./nix/tests/k3s.nix { inherit self pkgs; };
             # The parsers of this flake's workloads on their examples, through the pinned Alloy and Loki
             checks.logs = inputs.homelab-monitoring.lib.logs.check {
               inherit pkgs;

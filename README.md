@@ -99,7 +99,15 @@ with the contracts of the providers they write to (homepage, Alloy,
 Grafana, Loki, Mimir) and none of the implementations of other repos
 (`without-providers`), and each workload with only `k3s` and the host
 module of the setup (`alone`). The NixOS VM tests
-are in `nixosTests` (`nix build .#nixosTests.<name>`) and run in CI.
+are in `nixosTests` (`nix build .#nixosTests.<name>`). CI runs each suite once
+and remembers the exact VM derivations that passed on main. A manual rerun
+bypasses that lookup.
+
+For a single case, `nix build -L --no-link .#testCases.k3s.metrics` boots the
+same node and runs the readiness checks and the metrics case. The other
+cases are `lifecycle` (pruning, reboot and image import) and `secrets`.
+`lib.vm.suite` assembles the full script in the order of its cases. Each
+case must also work with just the prelude on a fresh machine.
 
 The CI of a homelab repo can call three reusable workflows of this repo:
 `.github/workflows/reusable-check.yaml` (the flake check, and with

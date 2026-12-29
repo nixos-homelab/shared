@@ -6,38 +6,32 @@
   self,
   pkgs,
 }:
-pkgs.testers.runNixOSTest {
+self.lib.vm.suite {
+  inherit pkgs;
+  prelude = [ ./k3s.py ];
+  cases = [
+    {
+      name = "metrics";
+      files = [ ../modules/k3s/test-metrics.py ];
+    }
+    {
+      name = "lifecycle";
+      files = [ ../modules/k3s/test-lifecycle.py ];
+    }
+    {
+      name = "secrets";
+      files = [ ../modules/k3s/test-secrets.py ];
+    }
+  ];
   name = "k3s";
   nodes.node =
-    { lib, pkgs, ... }:
+    { pkgs, ... }:
     {
       imports = [
         self.nixosModules.k3s
-        self.lib.checks.fixture
+        self.lib.vm.bundled
       ];
-      networking.hostName = lib.mkForce "node";
-      homelab.k3s = {
-        bundledNetworking = true;
-        # Away from the default path, which the module then links to it
-        dataDir = "/var/lib/k3s";
-      };
-      # On a real machine the data directory is a filesystem of its own, which exists before k3s starts
-      systemd.tmpfiles.rules = [ "d /var/lib/k3s 0700 root root -" ];
-      # k3s waits for a default route; the test network has none
-      networking.defaultGateway = {
-        address = "192.168.1.254";
-        interface = "eth1";
-      };
-      virtualisation = {
-        memorySize = 4096;
-        cores = 4;
-        diskSize = 8192;
-      };
-      # A cluster secret through the helpers: generated while missing, kept after that, restarting a Deployment the test
-      # makes when it changes
       setup-secrets = {
-        enable = true;
-        autoSetup = true;
         sources.TEST_PASSWORD = self.lib.setup-secrets.kubeSecretSource pkgs {
           description = "Test password";
           namespace = "default";
@@ -75,5 +69,4 @@ pkgs.testers.runNixOSTest {
         metadata: {name: prune-test-boot, namespace: default}
       '';
     };
-  testScript = builtins.readFile ./k3s.py;
 }

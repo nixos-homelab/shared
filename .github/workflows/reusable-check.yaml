@@ -39,9 +39,30 @@ jobs:
           ${{ inputs.vm-tests && 'system-features = kvm nixos-test benchmark big-parallel' || '' }}
     - name: Check the flake
       run: nix flake check -L
-    - name: Run the VM tests
+    # A runner starts with an empty store. Remember a successful build by its exact
+    # derivations, as in example. A manual rerun always exercises the VMs again.
+    - name: Identify the VM tests
       if: ${{ inputs.vm-tests }}
       run: |
         nix eval --raw .#legacyPackages.x86_64-linux.nixosTests \
-          --apply 'tests: builtins.concatStringsSep "\n" (map (name: ".#nixosTests.${name}") (builtins.attrNames tests))' |
-          xargs nix build -L --no-link
+          --apply 'tests: builtins.concatStringsSep "\n" (map (test: test.drvPath + "^*") (builtins.attrValues tests))' > vm-tests.txt
+        test -s vm-tests.txt
+    - name: Look up a pass of the VM tests
+      if: ${{ inputs.vm-tests && github.run_attempt == 1 }}
+      id: passed
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/vm-passed
+        key: vm-pass-v1-${{ hashFiles('vm-tests.txt') }}
+        lookup-only: true
+    - name: Run the VM tests
+      if: ${{ inputs.vm-tests && steps.passed.outputs.cache-hit != 'true' }}
+      run: |
+        xargs nix build -L --no-link < vm-tests.txt
+        touch "$RUNNER_TEMP/vm-passed"
+    - name: Save the pass
+      if: ${{ inputs.vm-tests && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.passed.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/vm-passed
+        key: vm-pass-v1-${{ hashFiles('vm-tests.txt') }}
