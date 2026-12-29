@@ -1,4 +1,4 @@
 {
-  "cert-manager-chart@v1.21.3": "sha256-kjGAYWkePhiNrUUdpesTcGa9jlpFk1/gZs8sztLElRw=",
-  "kubernetes-json-schema-v1.36.0-standalone-strict@8f3a9bddccbbf525cf0ec3580f752659011e1fa8": "sha256-j7T2md4KI8IeA99jfFAHSdPWCofmk83te2iLZ8zZXRc="
+  "cert-manager-chart@v1.22.0": "sha256-wYVQXFLx1hxiNo70Q5FojZ4TEjRYM54swDegXXjJ0f0=",
+  "kubernetes-json-schema-v1.36.0-standalone-strict@d1c4696e4196b30341bd6831f1eaead0585ce936": "sha256-j7T2md4KI8IeA99jfFAHSdPWCofmk83te2iLZ8zZXRc="
 }
