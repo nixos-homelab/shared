@@ -11,6 +11,10 @@ self.lib.vm.suite {
   prelude = [ ./k3s.py ];
   cases = [
     {
+      name = "homepage";
+      files = [ ../modules/homepage/test.py ];
+    }
+    {
       name = "metrics";
       files = [ ../modules/k3s/test-metrics.py ];
     }
@@ -25,12 +29,21 @@ self.lib.vm.suite {
   ];
   name = "k3s";
   nodes.node =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     {
       imports = [
         self.nixosModules.k3s
+        self.nixosModules.homepage
         self.lib.vm.bundled
       ];
+      # The bundled network has no Gateway API.
+      homelab.kubernetes.submodules.instances.homepage.args.ingressPort = lib.mkForce null;
+      homelab.homepage.secretFiles.rotation = [ "HOMEPAGE_VAR_TEST" ];
+      homelab.homepage.services.Test.rotation-test = {
+        enable = true;
+        href = "https://example.org";
+        description = "{{HOMEPAGE_VAR_TEST}}";
+      };
       setup-secrets = {
         sources.TEST_PASSWORD = self.lib.setup-secrets.kubeSecretSource pkgs {
           description = "Test password";

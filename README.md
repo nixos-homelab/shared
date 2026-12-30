@@ -105,7 +105,8 @@ bypasses that lookup.
 
 For a single case, `nix build -L --no-link .#testCases.k3s.metrics` boots the
 same node and runs the readiness checks and the metrics case. The other
-cases are `lifecycle` (pruning, reboot and image import) and `secrets`.
+cases are `lifecycle` (pruning, reboot and image import), `secrets` and
+`homepage` (credential rotation while the dashboard is serving).
 `lib.vm.suite` assembles the full script in the order of its cases. Each
 case must also work with just the prelude on a fresh machine.
 
@@ -157,9 +158,12 @@ gate: the VM tests are.
   secrets setup-secrets writes for it.
 - **homepage-contract**: the options other modules write their entries
   to (`homelab.homepage.{services,widgets,bookmarks}`), each with the
-  workloads homepage has to reach and the secrets it reads;
-  `homelab.homepage.envFrom` for Secrets homepage loads that the writer
-  provides itself; and the read-only `homelab.homepage.present`. It
+  workloads homepage has to reach and the Secrets it reads. Use
+  `homelab.homepage.secretFiles` for fields another writer provides
+  (for example the Ghostfolio token). Use the field name as the
+  placeholder, e.g. `{{HOMEPAGE_VAR_PLEX_API_KEY}}`. Homepage reads them
+  from files as Kubernetes projects updates, even when a Secret arrives
+  after startup. `homelab.homepage.present` is read-only. The contract
   imports nothing of the cluster, so a module can add an entry whether
   or not the host runs homepage.
 - **cert-manager**: cert-manager plus a LibDNS ACME webhook, for

@@ -94,7 +94,15 @@ in
               lib.filter ({ name, value }: value.enable) (lib.attrsToList attrs)
             )
           );
-      configData = {
+      fields = lib.concatLists (lib.attrValues cfg.secretFiles);
+      fileVar = key: "HOMEPAGE_FILE_${lib.removePrefix "HOMEPAGE_VAR_" key}";
+      fileEnv = lib.genAttrs' fields (
+        key: lib.nameValuePair (fileVar key) { value = "/run/homepage/${key}"; }
+      );
+      fromFiles = lib.replaceStrings (map (key: "{{${key}}}") fields) (
+        map (key: "{{${fileVar key}}}") fields
+      );
+      configData = lib.mapAttrs (_: fromFiles) {
         "kubernetes.yaml" = builtins.toJSON { mode = "cluster"; };
         "bookmarks.yaml" = builtins.toJSON (
           lib.mapAttrsToList (category: contents: {
@@ -172,12 +180,21 @@ in
         };
       };
       config = lib.mkIf cfg.enable {
-        assertions = lib.mapAttrsToList (secret: owners: {
-          assertion = lib.length owners == 1;
-          message = "homelab.homepage.${lib.concatStringsSep " and homelab.homepage." owners} declare the secret ${secret}; it is one Secret in the namespace homepage, so one entry declares it";
-        }) secretOwners;
+        assertions =
+          lib.mapAttrsToList (secret: owners: {
+            assertion = lib.length owners == 1;
+            message = "homelab.homepage.${lib.concatStringsSep " and homelab.homepage." owners} declare the secret ${secret}; it is one Secret in the namespace homepage, so one entry declares it";
+          }) secretOwners
+          ++ [
+            {
+              assertion = lib.allUnique (map fileVar fields);
+              message = "Homepage Secret fields must have unique placeholder names after removing HOMEPAGE_VAR_.";
+            }
+          ];
         homelab.homepage.providedBy = [ "homepage" ];
-        homelab.homepage.envFrom = map ({ name, ... }: { secretRef.name = name; }) secrets;
+        homelab.homepage.secretFiles = lib.listToAttrs (
+          map ({ name, value }: lib.nameValuePair name (lib.attrNames value.data)) secrets
+        );
         setup-secrets.destinations = map (
           { name, value }:
           self.lib.setup-secrets.kubeSecretDestination pkgs {
@@ -235,6 +252,7 @@ in
                   else
                     { value = spec; }
                 ) cfg.envByName)
+                // fileEnv
                 // {
                   HOMEPAGE_ALLOWED_HOSTS.value = config.homelab.workloads.domain;
                   PUID.value = "1000";
@@ -275,6 +293,10 @@ in
                     }
                   )
                 // {
+                  "/run/homepage" = lib.mkIf (fields != [ ]) {
+                    name = "credentials";
+                    readOnly = true;
+                  };
                   "/app/.next/server/pages".name = "pages";
                   "/app/config/logs".name = "logs";
                 };
@@ -286,6 +308,11 @@ in
           );
           config.kubernetes.resources = {
             configMaps.homepage.data = configData;
+            # Homepage opens every HOMEPAGE_FILE on each substitution. Supply empty files
+            # until the optional Secrets arrive, or one missing tile breaks the whole page.
+            configMaps.homepage-defaults = lib.mkIf (fields != [ ]) {
+              data = lib.genAttrs fields (_: "");
+            };
             deployments.homepage.spec.template = {
               # A subPath mount never follows its ConfigMap, so the pod is replaced when the config changes
               metadata.annotations."cluster.local/config-checksum" = builtins.hashString "sha256" (
@@ -294,6 +321,21 @@ in
               spec = {
                 serviceAccountName = "homepage";
                 volumes = {
+                  credentials = lib.mkIf (fields != [ ]) {
+                    projected.sources = [
+                      { configMap.name = "homepage-defaults"; }
+                    ]
+                    ++ lib.mapAttrsToList (name: keys: {
+                      secret = {
+                        inherit name;
+                        optional = true;
+                        items = map (key: {
+                          inherit key;
+                          path = key;
+                        }) keys;
+                      };
+                    }) cfg.secretFiles;
+                  };
                   config.configMap.name = "homepage";
                   logs.emptyDir = { };
                   pages.emptyDir = { };

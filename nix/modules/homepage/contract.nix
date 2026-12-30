@@ -10,14 +10,14 @@
           default = [ ];
         };
         secrets = lib.mkOption {
-          description = "Secrets homepage reads for this entry, <SECRET-NAME> -> {data, label}. Where homepage runs and the entry is enabled, setup-secrets writes each into the homepage namespace and homepage gets it with `envFrom`";
+          description = "Secrets homepage reads for this entry, <SECRET-NAME> -> {data, label}. Where homepage runs and the entry is enabled, setup-secrets writes each into the homepage namespace and homepage reads the fields from files";
           type = lib.types.attrsOf (
             lib.types.submodule (
               { config, ... }:
               {
                 options = {
                   data = lib.mkOption {
-                    description = "Fields of the Secret (the environment variables of homepage), <FIELD> -> <SETUP-SECRETS-SOURCE>";
+                    description = "Fields of the Secret (the placeholder names in homepage), <FIELD> -> <SETUP-SECRETS-SOURCE>";
                     type = lib.types.attrsOf lib.types.str;
                   };
                   label = lib.mkOption {
@@ -48,6 +48,11 @@
           default = cfg.providedBy != [ ];
           defaultText = lib.literalExpression "config.homelab.homepage.providedBy != [ ]";
           readOnly = true;
+        };
+        secretFiles = lib.mkOption {
+          description = "Secret name to fields for homepage to read from files. Each field supplies the placeholder of the same name.";
+          type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+          default = { };
         };
         envFrom = lib.mkOption {
           description = "Additional environment options to add to the homepage container";
