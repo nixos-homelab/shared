@@ -204,6 +204,10 @@
               modules = features ++ [ self.lib.checks.certManagerFixture ];
             };
             # Two homepage entries declaring one secret fail with a message naming both
+            checks.wait-for-http = pkgs.runCommand "wait-for-http" { } ''
+              bash ${./nix/modules/workloads/test-wait-for-http.sh} ${./nix/modules/workloads/wait-for-http.sh}
+              touch "$out"
+            '';
             checks.homepage-secrets =
               let
                 inherit

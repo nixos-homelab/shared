@@ -160,6 +160,11 @@ mounted at a path hashed from it, so a changed script changes the pod
 template of the Job, the runner replaces the Job and it runs again. It runs in
 `image`, the container-utils of the cluster unless set.
 
+Set `args.waitForHttp` to a readiness URL such as `http://sonarr.sonarr:8989/ping`.
+The Job waits up to five minutes for a 2xx or 3xx response before running
+the script. It retries connection errors, HTTP 408, 429 and 5xx in the same
+pod. Other HTTP errors fail immediately. A custom image needs curl and sleep.
+
 ```nix
 homelab.kubernetes.submodules.instances.backup-grafana-db = {
   submodule = "cronjob";

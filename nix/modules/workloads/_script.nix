@@ -11,7 +11,13 @@
 }:
 let
   labels."app.kubernetes.io/name" = name;
-  scriptPath = "/scripts/${builtins.substring 0 8 (builtins.hashString "sha256" args.script)}.sh";
+  script =
+    lib.optionalString (args.waitForHttp != null) ''
+      ${builtins.readFile ./wait-for-http.sh}
+      wait_for_http ${lib.escapeShellArg args.waitForHttp} || exit 1
+    ''
+    + args.script;
+  scriptPath = "/scripts/${builtins.substring 0 8 (builtins.hashString "sha256" script)}.sh";
 in
 {
   imports = [
@@ -24,6 +30,11 @@ in
     script = lib.mkOption {
       description = "The bash script to run.";
       type = lib.types.lines;
+    };
+    waitForHttp = lib.mkOption {
+      description = "Readiness URL to GET before running the script. Requires curl and sleep in the image.";
+      type = lib.types.nullOr lib.types.str;
+      default = null;
     };
     image = lib.mkOption {
       description = "Image the script runs in, preloaded. Defaults to the container-utils of the cluster.";
@@ -47,7 +58,7 @@ in
     kubernetes.resources = {
       configMaps.${name} = {
         metadata = { inherit labels; };
-        data."${name}.sh" = args.script;
+        data."${name}.sh" = script;
       };
       jobs.${name} = {
         metadata = { inherit labels; };
